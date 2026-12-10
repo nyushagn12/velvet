@@ -74,11 +74,12 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     process.running = YES;
     process.completion = completion;
 
+    int readFD = fds[0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSMutableData *buffer = [NSMutableData data];
         uint8_t chunk[16 * 1024];
         for (;;) {
-            ssize_t count = read(fds[0], chunk, sizeof(chunk));
+            ssize_t count = read(readFD, chunk, sizeof(chunk));
             if (count > 0) {
                 [buffer appendBytes:chunk length:(NSUInteger)count];
                 if (buffer.length > VLVProcessOutputLimit) {
@@ -92,7 +93,7 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
                 break;
             }
         }
-        close(fds[0]);
+        close(readFD);
 
         int status = 0;
         while (waitpid(child, &status, 0) == -1 && errno == EINTR) {

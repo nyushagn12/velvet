@@ -1,0 +1,6 @@
+# Allowlist: only shared project files are committed.
+*
+!config.yaml
+!tests/
+!tests/**
+!.gitignore

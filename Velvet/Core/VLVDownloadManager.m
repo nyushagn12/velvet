@@ -243,7 +243,9 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
     VLVDownloadProgressHandler handler = self.progressHandler;
     if (handler) {
-        handler(MIN(fraction, 1.0), totalBytesWritten, expected);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            handler(MIN(fraction, 1.0), totalBytesWritten, expected);
+        });
     }
 }
 

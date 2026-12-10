@@ -47,8 +47,10 @@ static uint64_t VLVReadU64(const uint8_t *bytes)
 @property (nonatomic) uint32_t externalAttributes;
 @end
 
+
 @implementation VLVZipEntry
 @end
+
 
 @interface VLVZipFile : NSObject
 @property (nonatomic, strong) NSFileHandle *handle;
@@ -82,6 +84,26 @@ static uint64_t VLVReadU64(const uint8_t *bytes)
     }
 }
 
+@end
+
+@interface VLVZip (Private)
++ (BOOL)locateCentralDirectory:(VLVZipFile *)file
+                         count:(uint64_t *)count
+                        offset:(uint64_t *)offset;
++ (void)applyZip64FieldsToEntry:(VLVZipEntry *)entry extra:(nullable NSData *)extra;
++ (nullable NSString *)safeRelativePathForEntryName:(NSString *)name;
++ (BOOL)extractEntry:(VLVZipEntry *)entry
+            fromFile:(VLVZipFile *)file
+       intoDirectory:(NSString *)destination
+               error:(NSError *_Nullable *_Nullable)error;
++ (BOOL)dataOffsetForEntry:(VLVZipEntry *)entry
+                      file:(VLVZipFile *)file
+                    offset:(uint64_t *)offset;
++ (nullable NSData *)inflateEntry:(VLVZipEntry *)entry
+                            file:(VLVZipFile *)file
+                      dataOffset:(uint64_t)offset
+                          toPath:(nullable NSString *)path
+                           error:(NSError *_Nullable *_Nullable)error;
 @end
 
 @implementation VLVZip

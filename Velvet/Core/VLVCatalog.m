@@ -41,6 +41,10 @@
 
 @end
 
+@interface VLVCatalog ()
++ (nullable NSString *)string:(id)value fallback:(nullable NSString *)fallback;
+@end
+
 static NSArray<VLVSimulatorTarget *> *gTargets;
 static NSArray<VLVDeviceProfile *> *gProfiles;
 static dispatch_once_t gCatalogOnce;

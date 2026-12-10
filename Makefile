@@ -7,7 +7,7 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = Velvet
 
 Velvet_FILES = $(shell find Velvet -name '*.m' -type f)
-Velvet_FRAMEWORKS = Foundation UIKit CoreGraphics UniformTypeIdentifiers
+Velvet_FRAMEWORKS = Foundation UIKit CoreGraphics QuartzCore UniformTypeIdentifiers
 Velvet_LDFLAGS = -lz
 Velvet_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
 	-I$(THEOS_PROJECT_DIR)/Velvet \

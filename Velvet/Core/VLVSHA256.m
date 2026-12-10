@@ -1,6 +1,10 @@
 #import "VLVSHA256.h"
 #import <CommonCrypto/CommonDigest.h>
 
+@interface VLVSHA256 ()
++ (NSString *)hexStringForDigest:(const unsigned char *)digest;
+@end
+
 @implementation VLVSHA256
 
 + (NSString *)hashOfData:(NSData *)data

@@ -1,3 +1,6 @@
+project:
+  id: "f3d0f576-61b5-4c3a-a379-770771bfebf0"
+
 build:
   framework: ios
   profiles:

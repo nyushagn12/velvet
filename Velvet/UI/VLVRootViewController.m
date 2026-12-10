@@ -7,7 +7,6 @@
 #import "VLVLogViewController.h"
 #import "VLVOptionRow.h"
 #import "VLVPaths.h"
-#import "VLVRootViewController.h"
 #import "VLVSettingsViewController.h"
 #import "VLVState.h"
 #import "VLVTheme.h"
@@ -303,6 +302,17 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     return [[VLVState shared] setupForTarget:self.target.identifier engine:self.engine.identifier];
 }
 
+- (BOOL)canDownload
+{
+#if TARGET_OS_SIMULATOR
+    // The simulator build fabricates a placeholder payload so the flow is
+    // testable end to end; no real source is required.
+    return YES;
+#else
+    return self.target.sourceURL.length > 0;
+#endif
+}
+
 - (BOOL)engineSupportsTarget
 {
     VLVSimulatorTarget *target = self.target;
@@ -391,7 +401,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     switch (stage) {
         case VLVStageNeedsPayload:
             self.stepLabel.text = @"Runtime not downloaded";
-            self.detailLabel.text = self.target.sourceURL.length > 0
+            self.detailLabel.text = [self canDownload]
                 ? [NSString stringWithFormat:@"%@ is ready to download.", self.target.name]
                 : @"No source configured. Import a .simruntime or .zip from Files.";
             break;
@@ -456,7 +466,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
 
     switch (stage) {
         case VLVStageNeedsPayload:
-            title = self.target.sourceURL.length > 0 ? @"Download" : @"Import Image";
+            title = [self canDownload] ? @"Download" : @"Import Image";
             break;
         case VLVStageDownloading:
             title = @"Cancel Download";
@@ -506,7 +516,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     self.primaryButton.alpha = (enabled || stage == VLVStageSettingUp) ? 1.0 : 0.6;
 
     if (stage == VLVStageNeedsPayload) {
-        self.hintLabel.text = self.target.sourceURL.length > 0
+        self.hintLabel.text = [self canDownload]
             ? @"The payload stays on disk until you delete it in Settings."
             : @"Archives are extracted on-device. DMGs must be unpacked first.";
     } else if (stage == VLVStageDownloading) {
@@ -554,7 +564,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
         [self beginBoot];
     } else if (self.imageRecord != nil) {
         [self beginSetup];
-    } else if (self.target.sourceURL.length > 0) {
+    } else if ([self canDownload]) {
         [self beginDownload];
     } else {
         [self presentImporter];
@@ -604,7 +614,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     if (!started) {
         [self refresh];
     } else {
-        VLVStage stage = self.target.sourceURL.length > 0 ? VLVStageDownloading : VLVStageNeedsPayload;
+        VLVStage stage = [self canDownload] ? VLVStageDownloading : VLVStageNeedsPayload;
         [self updateStatusForStage:stage];
         [self updateButtonForStage:stage];
     }

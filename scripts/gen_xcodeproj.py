@@ -23,7 +23,7 @@ PROJECT_DIR = ROOT / f"{APP_NAME}.xcodeproj"
 
 SOURCE_ROOT = ROOT / "Velvet"
 RESOURCES_DIR = ROOT / "Resources"
-RESOURCE_FILES = ["catalog.json"]
+RESOURCE_FILES = ["catalog.json", "AppIcon60x60@2x.png", "AppIcon60x60@3x.png"]
 
 FRAMEWORKS = [
     "UIKit.framework",

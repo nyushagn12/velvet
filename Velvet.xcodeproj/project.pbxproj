@@ -27,6 +27,8 @@
 		D67241118A888AFF750683DA /* VLVTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = FE22ED2D333BC110FCDE1715 /* VLVTheme.m */; };
 		62F34987BBDAFDA9DB0DCC5D /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = B55605F0A3ABA4804CE50762 /* main.m */; };
 		47A6888868B7F926757CA7EC /* catalog.json in Sources */ = {isa = PBXBuildFile; fileRef = 3898C07FA34CC9B45F58185E /* catalog.json */; };
+		A668FB8BB7C3AA67D884DEFC /* AppIcon60x60@2x.png in Sources */ = {isa = PBXBuildFile; fileRef = 43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */; };
+		3FF9C55A334F0C21CBEF99C4 /* AppIcon60x60@3x.png in Sources */ = {isa = PBXBuildFile; fileRef = 9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */; };
 		12CCCBCF3289227CDA27127A /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9488543B07E795D92444E71 /* UIKit.framework */; };
 		80628A76EA18C69851E4D656 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F4EFFA7C5468F189D71FC288 /* Foundation.framework */; };
 		5E2345851A277FE9AA71DC0F /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 72CB0A2C68978ECD3172C4A9 /* CoreGraphics.framework */; };
@@ -74,6 +76,8 @@
 		7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSettingsViewController.h; sourceTree = "<group>"; };
 		50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVTheme.h; sourceTree = "<group>"; };
 		3898C07FA34CC9B45F58185E /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
+		43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "AppIcon60x60@2x.png"; sourceTree = "<group>"; };
+		9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "AppIcon60x60@3x.png"; sourceTree = "<group>"; };
 		12F1C9823B7D241C34392D7F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		B7BE090336509BB3EB8389C9 /* Velvet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Velvet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9488543B07E795D92444E71 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
@@ -152,6 +156,8 @@
 		); path = UI; sourceTree = "<group>"; };
 		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
 			3898C07FA34CC9B45F58185E /* catalog.json */,
+			43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */,
+			9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */,
 			12F1C9823B7D241C34392D7F /* Info.plist */,
 		); path = Resources; sourceTree = "<group>"; };
 		2F3A6B1E78F896718625FF06 /* Products */ = {isa = PBXGroup; children = (
@@ -182,6 +188,8 @@
 /* Begin PBXResourcesBuildPhase section */
 		285BB1C1430063331E9F5DD0 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			47A6888868B7F926757CA7EC /* catalog.json in Resources */,
+			A668FB8BB7C3AA67D884DEFC /* AppIcon60x60@2x.png in Resources */,
+			3FF9C55A334F0C21CBEF99C4 /* AppIcon60x60@3x.png in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 /* Begin PBXSourcesBuildPhase section */
