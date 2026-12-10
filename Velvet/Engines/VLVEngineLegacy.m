@@ -1,4 +1,5 @@
 #import "VLVEngineLegacy.h"
+#import "VLVCatalog.h"
 
 @implementation VLVEngineLegacy
 

@@ -132,8 +132,8 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
         return NO;
     }
 
-    int result = 0;
-    NSString *captured = nil;
+    __block int result = 0;
+    __block NSString *captured = nil;
     dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
     [self launch:executable
        arguments:arguments

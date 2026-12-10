@@ -1,4 +1,5 @@
 #import "VLVEngineSol.h"
+#import "VLVCatalog.h"
 
 @implementation VLVEngineSol
 

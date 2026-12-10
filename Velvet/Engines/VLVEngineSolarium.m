@@ -1,4 +1,5 @@
 #import "VLVEngineSolarium.h"
+#import "VLVCatalog.h"
 
 @implementation VLVEngineSolarium
 
