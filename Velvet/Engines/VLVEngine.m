@@ -135,6 +135,21 @@ static NSError *VLVEngineError(VLVEngineErrorCode code, NSString *message)
     if (isDirectory) {
         NSError *copyError = nil;
         unsigned long long started = (unsigned long long)[NSDate date].timeIntervalSince1970;
+        // Keep the bundle's own name: the runtime bundle is located by its
+        // .simruntime extension, so copying it to a generic "Payload" folder
+        // would hide it from the lookup below.
+        NSString *bundleName = payloadPath.lastPathComponent;
+        if (bundleName.length == 0) {
+            bundleName = @"Payload";
+        }
+        payloadRoot = [destination stringByAppendingPathComponent:bundleName];
+        if (!VLVRemoveItem(payloadRoot, NULL)) {
+            if (error) {
+                *error = VLVEngineError(VLVEngineErrorIO,
+                                        @"Could not replace the previous payload copy.");
+            }
+            return NO;
+        }
         if (![fm copyItemAtPath:payloadPath toPath:payloadRoot error:&copyError]) {
             if (error) {
                 *error = copyError;
