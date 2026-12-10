@@ -117,11 +117,13 @@
 {
     [super layoutSubviews];
     static int probes = 0;
-    if (probes < 8 && self.bounds.size.height > 0) {
+    if (probes < 9 && self.window != nil) {
         probes++;
-        VLVLog(@"Row '%@': value='%@' frame=%@ hidden=%d row=%@",
-               self.title, self.valueLabel.text, NSStringFromCGRect(self.valueLabel.frame),
-               self.valueLabel.hidden, NSStringFromCGRect(self.bounds));
+        VLVLog(@"Row '%@': value='%@' valueFrame=%@ titleFrame=%@ subtitleFrame=%@",
+               self.title, self.valueLabel.text,
+               NSStringFromCGRect(self.valueLabel.frame),
+               NSStringFromCGRect(self.titleLabel.frame),
+               NSStringFromCGRect(self.subtitleLabel.frame));
     }
 }
 
