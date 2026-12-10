@@ -8,7 +8,6 @@
 @property (nonatomic, strong) UILabel *subtitleLabel;
 @property (nonatomic, strong) UILabel *badgeLabel;
 @property (nonatomic, strong) UIImageView *chevronView;
-@property (nonatomic, strong) UIStackView *valueRow;
 @end
 
 @implementation VLVOptionRow
@@ -35,15 +34,9 @@
     _badgeLabel.layer.cornerRadius = 5;
     _badgeLabel.layer.masksToBounds = YES;
     _badgeLabel.backgroundColor = [VLVTheme accentDim];
-    [_badgeLabel setContentHuggingPriority:UILayoutPriorityRequired
-                                  forAxis:UILayoutConstraintAxisHorizontal];
+    _badgeLabel.hidden = YES;
 
     _subtitleLabel = VLVLabel(@"", [VLVTheme captionFont], [VLVTheme secondaryText]);
-
-    _valueRow = [[UIStackView alloc] initWithArrangedSubviews:@[ _valueLabel, _badgeLabel ]];
-    _valueRow.axis = UILayoutConstraintAxisHorizontal;
-    _valueRow.spacing = 8;
-    _valueRow.alignment = UIStackViewAlignmentCenter;
 
     _chevronView = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right"]];
     _chevronView.tintColor = [VLVTheme tertiaryText];
@@ -51,16 +44,26 @@
     [_chevronView setContentHuggingPriority:UILayoutPriorityRequired
                                     forAxis:UILayoutConstraintAxisHorizontal];
 
+    // The value and its badge are laid out with plain constraints instead of a
+    // nested horizontal stack: a stack showed the value label with a zero width
+    // for some texts on iOS 26.
     UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:
-        @[ _titleLabel, _valueRow, _subtitleLabel ]];
+        @[ _titleLabel, _valueLabel, _subtitleLabel ]];
     textStack.axis = UILayoutConstraintAxisVertical;
     textStack.spacing = 3;
     textStack.alignment = UIStackViewAlignmentLeading;
     textStack.translatesAutoresizingMaskIntoConstraints = NO;
 
     [self addSubview:textStack];
+    [self addSubview:_badgeLabel];
     [self addSubview:_chevronView];
+    _badgeLabel.translatesAutoresizingMaskIntoConstraints = NO;
     _chevronView.translatesAutoresizingMaskIntoConstraints = NO;
+
+    [_valueLabel setContentCompressionResistancePriority:UILayoutPriorityRequired
+                                                 forAxis:UILayoutConstraintAxisHorizontal];
+    [_valueLabel setContentHuggingPriority:UILayoutPriorityRequired
+                                   forAxis:UILayoutConstraintAxisHorizontal];
 
     [NSLayoutConstraint activateConstraints:@[
         [textStack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:16],
@@ -68,9 +71,13 @@
         [textStack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-14],
         [textStack.trailingAnchor constraintLessThanOrEqualToAnchor:_chevronView.leadingAnchor constant:-12],
 
+        [_badgeLabel.leadingAnchor constraintEqualToAnchor:_valueLabel.trailingAnchor constant:8],
+        [_badgeLabel.centerYAnchor constraintEqualToAnchor:_valueLabel.centerYAnchor],
+        [_badgeLabel.heightAnchor constraintEqualToConstant:18],
+        [_badgeLabel.trailingAnchor constraintLessThanOrEqualToAnchor:_chevronView.leadingAnchor constant:-12],
+
         [_chevronView.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-16],
         [_chevronView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [_badgeLabel.heightAnchor constraintEqualToConstant:18],
     ]];
 }
 
@@ -84,6 +91,7 @@
 {
     _value = [value copy];
     self.valueLabel.text = value;
+    self.valueLabel.hidden = value.length == 0;
 }
 
 - (void)setSubtitle:(NSString *)subtitle
@@ -96,7 +104,9 @@
 - (void)setBadge:(NSString *)badge
 {
     _badge = [badge copy];
-    self.badgeLabel.text = [NSString stringWithFormat:@" %@ ", [badge uppercaseString]];
+    self.badgeLabel.text = badge.length > 0
+        ? [NSString stringWithFormat:@" %@ ", [badge uppercaseString]]
+        : nil;
     self.badgeLabel.hidden = badge.length == 0;
 }
 
@@ -113,21 +123,16 @@
     self.userInteractionEnabled = enabled;
 }
 
-- (void)layoutSubviews
-{
-    [super layoutSubviews];
-}
-
 - (NSString *)vlv_state
 {
     return [NSString stringWithFormat:
-            @"'%@' row=%@ title='%@' %@ value='%@' %@ sub='%@' %@ hiddenT=%d hiddenV=%d hiddenS=%d hiddenB=%d",
+            @"'%@' row=%@ title='%@' %@ value='%@' %@ sub='%@' %@ badge='%@' %@",
             self.title, NSStringFromCGRect(self.bounds),
             self.titleLabel.text, NSStringFromCGRect(self.titleLabel.frame),
             self.valueLabel.text, NSStringFromCGRect(self.valueLabel.frame),
             self.subtitleLabel.text, NSStringFromCGRect(self.subtitleLabel.frame),
-            self.titleLabel.hidden, self.valueLabel.hidden,
-            self.subtitleLabel.hidden, self.badgeLabel.hidden];
+            self.badgeLabel.hidden ? @"(hidden)" : self.badgeLabel.text,
+            NSStringFromCGRect(self.badgeLabel.frame)];
 }
 
 @end
