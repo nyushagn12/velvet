@@ -318,12 +318,21 @@ static NSError *VLVEngineError(VLVEngineErrorCode code, NSString *message)
         return NO;
     }
 
+    // The prepared runtime lives in <runtimes>/<target>-<engine>/Payload/…; the
+    // simulated device home sits next to it so one setup owns one device.
+    NSString *setupDirectory = [VLVRuntimesDirectory() stringByAppendingPathComponent:
+        [NSString stringWithFormat:@"%@-%@", target.identifier, self.identifier]];
+
     NSArray<NSString *> *extra = [self bootArgumentsForSetup:setup profile:profile target:target];
     [VLVBooter bootRuntimeAtPath:setup.runtimePath
+                  setupDirectory:setupDirectory
                           target:target.identifier
+                      targetName:target.name
+                   targetVersion:target.version
                          profile:profile.identifier
                           engine:self.identifier
                        arguments:extra
+                        progress:nil
                       completion:completion];
 
     VLVLog(@"Boot: %@ requested for %@.", self.displayName, target.name);

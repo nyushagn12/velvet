@@ -36,6 +36,46 @@ static char **VLVChildEnvironment(void)
     });
     return environment;
 }
+/// Copies the filtered environment and applies `overrides` on top of it.
+static char **VLVChildEnvironmentWithOverrides(NSDictionary<NSString *, NSString *> *overrides)
+{
+    size_t count = 0;
+    char **base = VLVChildEnvironment();
+    while (base[count] != NULL) {
+        count++;
+    }
+    size_t extra = overrides.count;
+    char **merged = calloc(count + extra + 1, sizeof(char *));
+    size_t kept = 0;
+    for (size_t index = 0; index < count; index++) {
+        NSString *entry = [NSString stringWithUTF8String:base[index]] ?: @"";
+        NSRange separator = [entry rangeOfString:@"="];
+        NSString *key = separator.location == NSNotFound ? entry
+                                                         : [entry substringToIndex:separator.location];
+        if (overrides[key] != nil) {
+            continue;
+        }
+        merged[kept++] = strdup(base[index]);
+    }
+    for (NSString *key in overrides) {
+        NSString *pair = [NSString stringWithFormat:@"%@=%@", key, overrides[key]];
+        merged[kept++] = strdup(pair.UTF8String);
+    }
+    merged[kept] = NULL;
+    return merged;
+}
+
+static void VLVFreeChildEnvironment(char **environment)
+{
+    if (environment == NULL) {
+        return;
+    }
+    for (size_t index = 0; environment[index] != NULL; index++) {
+        free(environment[index]);
+    }
+    free(environment);
+}
+
 static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 
 @interface VLVProcess ()
@@ -43,6 +83,8 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 @property (nonatomic, readwrite, getter=isRunning) BOOL running;
 @property (nonatomic, copy, readwrite) NSString *executable;
 @property (nonatomic, copy) VLVProcessCompletion completion;
+@property (nonatomic, copy, nullable) VLVProcessLineHandler lineHandler;
+@property (nonatomic, strong) dispatch_semaphore_t exitSemaphore;
 @end
 
 @implementation VLVProcess
@@ -51,8 +93,23 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
              arguments:(NSArray<NSString *> *)arguments
             completion:(VLVProcessCompletion)completion
 {
+    return [self launch:executable
+              arguments:arguments
+            environment:nil
+            lineHandler:nil
+             completion:completion];
+}
+
++ (instancetype)launch:(NSString *)executable
+             arguments:(NSArray<NSString *> *)arguments
+           environment:(nullable NSDictionary<NSString *, NSString *> *)environment
+           lineHandler:(nullable VLVProcessLineHandler)lineHandler
+            completion:(VLVProcessCompletion)completion
+{
     VLVProcess *process = [[VLVProcess alloc] init];
     process.executable = executable;
+    process.lineHandler = lineHandler;
+    process.exitSemaphore = dispatch_semaphore_create(0);
 
     int fds[2] = {-1, -1};
     if (pipe(fds) != 0) {
@@ -60,8 +117,11 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
                                              code:errno
                                          userInfo:@{NSLocalizedDescriptionKey : @"Could not create a pipe."}];
         completion(-1, error.localizedDescription);
+        dispatch_semaphore_signal(process.exitSemaphore);
         return process;
     }
+
+    char **childEnvironment = VLVChildEnvironmentWithOverrides(environment);
 
     posix_spawn_file_actions_t actions;
     posix_spawn_file_actions_init(&actions);
@@ -81,12 +141,13 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 
     pid_t child = 0;
     int spawnResult = posix_spawn(&child, executable.fileSystemRepresentation, &actions, NULL, argv,
-                                  VLVChildEnvironment());
+                                  childEnvironment);
 
     for (NSUInteger i = 0; i < argvStrings.count; i++) {
         free(argv[i]);
     }
     free(argv);
+    VLVFreeChildEnvironment(childEnvironment);
     posix_spawn_file_actions_destroy(&actions);
     close(fds[1]);
 
@@ -95,6 +156,7 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
         NSString *message = [NSString stringWithFormat:@"Could not launch %@ (errno %d).",
                                                        executable.lastPathComponent, spawnResult];
         completion(-1, message);
+        dispatch_semaphore_signal(process.exitSemaphore);
         return process;
     }
 
@@ -105,6 +167,7 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     int readFD = fds[0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSMutableData *buffer = [NSMutableData data];
+        NSMutableData *pending = [NSMutableData data];
         uint8_t chunk[16 * 1024];
         for (;;) {
             ssize_t count = read(readFD, chunk, sizeof(chunk));
@@ -115,6 +178,8 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
                                       withBytes:NULL
                                          length:0];
                 }
+                [pending appendBytes:chunk length:(NSUInteger)count];
+                [self drainLinesFrom:pending handler:process.lineHandler];
             } else if (count == 0) {
                 break;
             } else if (errno != EINTR) {
@@ -122,6 +187,11 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
             }
         }
         close(readFD);
+
+        if (pending.length > 0) {
+            [self emitLine:pending handler:process.lineHandler];
+            [pending setLength:0];
+        }
 
         int status = 0;
         while (waitpid(child, &status, 0) == -1 && errno == EINTR) {
@@ -139,9 +209,50 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
                 completionBlock(exitCode, output);
             });
         }
+        dispatch_semaphore_signal(process.exitSemaphore);
     });
 
     return process;
+}
+
+/// Splits `pending` on newlines, emitting every complete line and keeping the
+/// trailing partial one for the next read.
++ (void)drainLinesFrom:(NSMutableData *)pending handler:(nullable VLVProcessLineHandler)handler
+{
+    if (handler == nil) {
+        [pending setLength:0];
+        return;
+    }
+    const uint8_t *bytes = pending.bytes;
+    NSUInteger length = pending.length;
+    NSUInteger consumed = 0;
+    for (NSUInteger index = 0; index < length; index++) {
+        if (bytes[index] != '\n') {
+            continue;
+        }
+        NSData *line = [pending subdataWithRange:NSMakeRange(consumed, index - consumed)];
+        [self emitLine:line handler:handler];
+        consumed = index + 1;
+    }
+    if (consumed > 0) {
+        NSData *rest = [pending subdataWithRange:NSMakeRange(consumed, pending.length - consumed)];
+        [pending setData:rest];
+    }
+}
+
++ (void)emitLine:(NSData *)line handler:(nullable VLVProcessLineHandler)handler
+{
+    if (handler == nil) {
+        return;
+    }
+    NSString *text = [[NSString alloc] initWithData:line encoding:NSUTF8StringEncoding];
+    if (text == nil) {
+        text = [[NSString alloc] initWithData:line encoding:NSISOLatin1StringEncoding] ?: @"";
+    }
+    while ([text hasSuffix:@"\r"]) {
+        text = [text substringToIndex:text.length - 1];
+    }
+    handler(text);
 }
 
 + (BOOL)runAndWait:(NSString *)executable
@@ -185,6 +296,16 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
                                                 captured.length ? captured : @"Command failed."}];
     }
     return YES;
+}
+
+- (BOOL)waitWithTimeout:(NSTimeInterval)timeout
+{
+    if (!self.running) {
+        return YES;
+    }
+    dispatch_time_t deadline =
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(timeout, 0) * NSEC_PER_SEC));
+    return dispatch_semaphore_wait(self.exitSemaphore, deadline) == 0;
 }
 
 - (void)terminate

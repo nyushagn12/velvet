@@ -5,17 +5,21 @@
 #import <netinet/in.h>
 #import <sys/socket.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 #import "VLVCatalog.h"
 #import "VLVDownloadManager.h"
 #import "VLVEngine.h"
+#import "VLVBootChain.h"
 #import "VLVBooter.h"
 #import "VLVLog.h"
 #import "VLVPaths.h"
 #import "VLVProcess.h"
 #import "VLVSHA256.h"
 #import "VLVState.h"
+#import "VLVRuntimeInspector.h"
+#import "VLVSimulatorHome.h"
 #import "VLVZip.h"
 
 @implementation STTestResult
@@ -175,6 +179,15 @@ static NSString *STScratchDirectory(NSString *name)
     }]];
     [results addObject:[self run:@"Engine target gating" block:^NSString *{
         return [self testEngineGating];
+    }]];
+    [results addObject:[self run:@"Runtime inspection" block:^NSString *{
+        return [self testRuntimeInspection];
+    }]];
+    [results addObject:[self run:@"Simulated device home" block:^NSString *{
+        return [self testDeviceHome];
+    }]];
+    [results addObject:[self run:@"Boot chain lifecycle" block:^NSString *{
+        return [self testBootChain];
     }]];
     [results addObject:[self run:@"Boot contract and missing helper" block:^NSString *{
         return [self testBootContract];
@@ -912,6 +925,322 @@ static NSString *STScratchDirectory(NSString *name)
     failure = STFailure(sol.isExperimental && !solarium.isExperimental,
                         @"engine experimental flags are wrong");
     return failure;
+}
+
+
+#pragma mark - Synthetic runtime fixtures
+
+/// Builds a `.simruntime` that looks like what Xcode installs: Info.plist,
+/// RuntimeRoot/sbin/launchd_sim, usr/lib/dyld_sim, a shared cache and
+/// SpringBoard.app. Nothing here is a real runtime; the checks only read the
+/// bundle layout.
+static NSString *STWriteInfoPlist(NSString *runtime, NSDictionary *info)
+{
+    NSString *contents = [runtime stringByAppendingPathComponent:@"Contents"];
+    VLVEnsureDirectory(contents, NULL);
+    NSData *data = [NSPropertyListSerialization dataWithPropertyList:info
+                                                              format:NSPropertyListXMLFormat_v1_0
+                                                             options:0
+                                                               error:NULL];
+    [data writeToFile:[contents stringByAppendingPathComponent:@"Info.plist"] atomically:YES];
+    return [contents stringByAppendingPathComponent:@"Resources/RuntimeRoot"];
+}
+
+static BOOL STWriteExecutable(NSString *path, NSString *body)
+{
+    if (![body writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:NULL]) {
+        return NO;
+    }
+    chmod(path.fileSystemRepresentation, 0755);
+    return YES;
+}
+
+static NSString *STCreateRuntimeFixture(NSString *name)
+{
+    NSString *root = [[STScratchDirectory(@"selftest-runtime") stringByAppendingPathComponent:name]
+                      copy];
+    VLVRemoveItem(root, NULL);
+    NSString *runtimeRoot = STWriteInfoPlist(root, @{
+        @"CFBundleIdentifier" : @"com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+        @"CFBundleName" : name,
+        @"CFBundleVersion" : @"26.0",
+        @"CFBundlePackageType" : @"SIFR",
+        @"DTPlatformName" : @"iphonesimulator",
+    });
+
+    VLVEnsureDirectory([runtimeRoot stringByAppendingPathComponent:@"sbin"], NULL);
+    STWriteExecutable([runtimeRoot stringByAppendingPathComponent:@"sbin/launchd_sim"],
+                      @"#!/bin/sh\nexit 0\n");
+    VLVEnsureDirectory([runtimeRoot stringByAppendingPathComponent:@"usr/lib"], NULL);
+    STWriteExecutable([runtimeRoot stringByAppendingPathComponent:@"usr/lib/dyld_sim"], @"");
+    NSString *cacheDir =
+        [runtimeRoot stringByAppendingPathComponent:@"System/Library/Caches/com.apple.dyld"];
+    VLVEnsureDirectory(cacheDir, NULL);
+    STWriteExecutable([cacheDir stringByAppendingPathComponent:@"dyld_shared_cache_arm64e"], @"cache");
+    VLVEnsureDirectory([runtimeRoot
+                           stringByAppendingPathComponent:@"System/Library/CoreServices/SpringBoard.app"],
+                       NULL);
+    return root;
+}
+
+- (NSString *)testRuntimeInspection
+{
+    NSString *runtime = STCreateRuntimeFixture(@"iOS 26.simruntime");
+    VLVRuntimeInspection *inspection = [VLVRuntimeInspection inspectRuntimeAtPath:runtime];
+    if (!inspection.isBootable) {
+        return [NSString stringWithFormat:@"a complete runtime was rejected: %@",
+                                          inspection.failureSummary];
+    }
+    NSString *failure = STFailure([inspection.runtimeRoot hasSuffix:@"Contents/Resources/RuntimeRoot"],
+                                  @"unexpected runtime root: %@", inspection.runtimeRoot);
+    if (failure) {
+        return failure;
+    }
+    failure = STFailure([inspection.bundleIdentifier
+                            isEqualToString:@"com.apple.CoreSimulator.SimRuntime.iOS-26-0"],
+                        @"unexpected bundle id: %@", inspection.bundleIdentifier);
+    if (failure) {
+        return failure;
+    }
+
+    // A runtime without launchd_sim cannot boot and must say so.
+    VLVRemoveItem([inspection.runtimeRoot stringByAppendingPathComponent:@"sbin/launchd_sim"], NULL);
+    inspection = [VLVRuntimeInspection inspectRuntimeAtPath:runtime];
+    if (inspection.isBootable) {
+        return @"a runtime without launchd_sim was accepted";
+    }
+    failure = STFailure([inspection.failureSummary containsString:@"launchd_sim"],
+                        @"the failure did not name launchd_sim: %@", inspection.failureSummary);
+    if (failure) {
+        return failure;
+    }
+
+    // A device runtime (DTPlatformName = iphoneos) must be rejected.
+    NSString *deviceRuntime = STCreateRuntimeFixture(@"iOS 26 device.simruntime");
+    STWriteInfoPlist(deviceRuntime, @{
+        @"CFBundleIdentifier" : @"com.apple.CoreSimulator.SimRuntime.iOS-26-0",
+        @"CFBundleVersion" : @"26.0",
+        @"DTPlatformName" : @"iphoneos",
+    });
+    inspection = [VLVRuntimeInspection inspectRuntimeAtPath:deviceRuntime];
+    if (inspection.isBootable) {
+        return @"a device (iphoneos) runtime was accepted";
+    }
+    failure = STFailure([inspection.failureSummary containsString:@"platform"] ||
+                            [inspection.failureSummary containsString:@"Target platform"],
+                        @"the failure did not explain the platform: %@", inspection.failureSummary);
+    if (failure) {
+        return failure;
+    }
+
+    // Not a bundle at all.
+    NSString *missing = [STScratchDirectory(@"selftest-runtime")
+                         stringByAppendingPathComponent:@"not-a-runtime.simruntime"];
+    inspection = [VLVRuntimeInspection inspectRuntimeAtPath:missing];
+    return STFailure(!inspection.isBootable, @"a missing runtime was accepted");
+}
+
+- (NSString *)testDeviceHome
+{
+    NSString *root = STScratchDirectory(@"selftest-device-home");
+    VLVRemoveItem(root, NULL);
+    VLVSimulatorHome *home = [VLVSimulatorHome homeInDirectory:root
+                                                    deviceName:@"iPhone 8 Plus"
+                                                 targetVersion:@"26.0"];
+    NSString *runtimeRoot = @"/runtime/root";
+    NSError *error = nil;
+    if (![home prepareWithRuntimeRoot:runtimeRoot modelIdentifier:@"iPhone10,2" error:&error]) {
+        return [NSString stringWithFormat:@"preparation failed: %@", error.localizedDescription];
+    }
+
+    NSArray<NSString *> *directories = @[
+        @"data/Containers/Data/Application",
+        @"data/Library/Preferences",
+        @"data/Media",
+        @"data/tmp",
+        @"data/var/run",
+    ];
+    for (NSString *relative in directories) {
+        NSString *path = [root stringByAppendingPathComponent:relative];
+        BOOL isDirectory = NO;
+        if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&isDirectory] ||
+            !isDirectory) {
+            return [NSString stringWithFormat:@"missing device directory: %@", relative];
+        }
+    }
+
+    NSData *data = [NSData dataWithContentsOfFile:home.bootstrapPath];
+    if (data == nil) {
+        return @"no launchd bootstrap plist was written";
+    }
+    NSDictionary *job = [NSPropertyListSerialization propertyListWithData:data
+                                                                  options:NSPropertyListImmutable
+                                                                   format:NULL
+                                                                    error:NULL];
+    if (![job isKindOfClass:[NSDictionary class]]) {
+        return @"the bootstrap plist did not parse";
+    }
+    NSString *failure = STFailure([job[@"Label"] containsString:home.udid],
+                                  @"unexpected label: %@", job[@"Label"]);
+    if (failure) {
+        return failure;
+    }
+    failure = STFailure([job[@"ProgramArguments"] count] >= 2,
+                        @"ProgramArguments: %@", job[@"ProgramArguments"]);
+    if (failure) {
+        return failure;
+    }
+    NSDictionary *environment = job[@"EnvironmentVariables"];
+    failure = STFailure([environment[@"SIMULATOR_ROOT"] isEqualToString:runtimeRoot],
+                        @"SIMULATOR_ROOT: %@", environment[@"SIMULATOR_ROOT"]);
+    if (failure) {
+        return failure;
+    }
+    failure = STFailure([environment[@"SIMULATOR_MODEL_IDENTIFIER"] isEqualToString:@"iPhone10,2"],
+                        @"SIMULATOR_MODEL_IDENTIFIER: %@", environment[@"SIMULATOR_MODEL_IDENTIFIER"]);
+    if (failure) {
+        return failure;
+    }
+    failure = STFailure([environment[@"SIMULATOR_DATA_DIRECTORY"] isEqualToString:home.dataPath],
+                        @"SIMULATOR_DATA_DIRECTORY: %@", environment[@"SIMULATOR_DATA_DIRECTORY"]);
+    if (failure) {
+        return failure;
+    }
+    failure = STFailure([environment[@"SIMULATOR_UDID"] isEqualToString:home.udid],
+                        @"SIMULATOR_UDID: %@", environment[@"SIMULATOR_UDID"]);
+    if (failure) {
+        return failure;
+    }
+
+    // The same setup must always boot as the same device.
+    VLVSimulatorHome *again = [VLVSimulatorHome homeInDirectory:root
+                                                     deviceName:@"iPhone 8 Plus"
+                                                  targetVersion:@"26.0"];
+    failure = STFailure([again.udid isEqualToString:home.udid], @"the device UDID changed between boots");
+    if (failure) {
+        return failure;
+    }
+    VLVSimulatorHome *other = [VLVSimulatorHome homeInDirectory:[root stringByAppendingString:@"-other"]
+                                                     deviceName:@"iPhone 8 Plus"
+                                                  targetVersion:@"26.0"];
+    return STFailure(![other.udid isEqualToString:home.udid],
+                     @"two different setups share a device UDID");
+}
+
+- (NSString *)testBootChain
+{
+    NSString *runtime = STCreateRuntimeFixture(@"iOS 26.simruntime");
+    NSString *setup = STScratchDirectory(@"selftest-chain");
+    VLVRemoveItem(setup, NULL);
+    NSString *helpers = STScratchDirectory(@"selftest-helpers");
+
+    VLVBootChain *chain = [VLVBootChain chainWithRuntimePath:runtime
+                                             setupDirectory:setup
+                                                   targetID:@"ios26"
+                                                 targetName:@"iOS 26"
+                                              targetVersion:@"26.0"
+                                                  profileID:@"iPhone10,2"
+                                                   engineID:@"solarium"
+                                            engineArguments:@[ @"--mode", @"stable" ]];
+    chain.readinessTimeout = 10;
+
+    NSString *ready = [helpers stringByAppendingPathComponent:@"ready-helper"];
+    if (!STWriteExecutable(ready,
+                           @"#!/bin/sh\n"
+                            "echo 'sim26booter 2.0'\n"
+                            "echo 'launchd_sim: started'\n"
+                            "echo 'VELVET_BOOT_READY 4242'\n"
+                            "sleep 10\n")) {
+        return @"could not write the ready helper";
+    }
+
+    VLVBootReport *report = [chain runWithHelperPath:ready];
+    if (!report.success) {
+        return [NSString stringWithFormat:@"the ready helper did not boot: %@",
+                                          report.error.localizedDescription ?: @"no error"];
+    }
+    NSString *output = [report.outputLines componentsJoinedByString:@"\n"];
+    NSString *failure = STFailure([output containsString:@"VELVET_BOOT_READY"],
+                                  @"readiness line missing from %@", output);
+    if (failure) {
+        [chain stop];
+        return failure;
+    }
+    failure = STFailure([report.commandLine containsString:@"--data"],
+                        @"the command line has no device data argument: %@", report.commandLine);
+    if (failure) {
+        [chain stop];
+        return failure;
+    }
+    failure = STFailure([[NSFileManager defaultManager] fileExistsAtPath:report.home.bootstrapPath],
+                        @"no bootstrap plist at %@", report.home.bootstrapPath);
+    if (failure) {
+        [chain stop];
+        return failure;
+    }
+    failure = STFailure(chain.running, @"the helper should still be supervising");
+    [chain stop];
+    if (failure) {
+        return failure;
+    }
+
+    // A helper that dies must surface its status and last words.
+    NSString *bad = [helpers stringByAppendingPathComponent:@"failing-helper"];
+    STWriteExecutable(bad,
+                      @"#!/bin/sh\n"
+                       "echo 'launchd_sim: dyld_sim is missing' >&2\n"
+                       "exit 3\n");
+    VLVBootChain *failing = [VLVBootChain chainWithRuntimePath:runtime
+                                               setupDirectory:setup
+                                                     targetID:@"ios26"
+                                                   targetName:@"iOS 26"
+                                                targetVersion:@"26.0"
+                                                    profileID:@"iPhone10,2"
+                                                     engineID:@"solarium"
+                                              engineArguments:@[]];
+    failing.readinessTimeout = 5;
+    report = [failing runWithHelperPath:bad];
+    if (report.success) {
+        return @"a helper that exited 3 was reported as a successful boot";
+    }
+    failure = STFailure([report.error.localizedDescription containsString:@"3"],
+                        @"the failure did not mention the exit status: %@",
+                        report.error.localizedDescription);
+    if (failure) {
+        return failure;
+    }
+    output = [report.outputLines componentsJoinedByString:@"\n"];
+    failure = STFailure([output containsString:@"dyld_sim is missing"],
+                        @"the helper output was dropped: %@", output);
+    if (failure) {
+        return failure;
+    }
+
+    // A helper that never reports readiness must time out and be stopped.
+    NSString *hanging = [helpers stringByAppendingPathComponent:@"hanging-helper"];
+    STWriteExecutable(hanging, @"#!/bin/sh\nsleep 30\n");
+    VLVBootChain *hangingChain = [VLVBootChain chainWithRuntimePath:runtime
+                                                    setupDirectory:setup
+                                                          targetID:@"ios26"
+                                                        targetName:@"iOS 26"
+                                                     targetVersion:@"26.0"
+                                                         profileID:@"iPhone10,2"
+                                                          engineID:@"solarium"
+                                                   engineArguments:@[]];
+    hangingChain.readinessTimeout = 0.5;
+    report = [hangingChain runWithHelperPath:hanging];
+    if (report.success) {
+        return @"a helper that never reported readiness was accepted";
+    }
+    failure = STFailure([report.error.localizedDescription containsString:@"did not report running"],
+                        @"unhelpful timeout error: %@", report.error.localizedDescription);
+    if (failure) {
+        return failure;
+    }
+    for (NSUInteger attempt = 0; attempt < 20 && hangingChain.running; attempt++) {
+        usleep(50 * 1000);
+    }
+    return STFailure(!hangingChain.running, @"the timed-out helper was left running");
 }
 
 - (NSString *)testBootContract

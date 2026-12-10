@@ -7,12 +7,15 @@
 	objects = {
 /* Begin PBXBuildFile section */
 		5D6D0563F89E3E36E196D6FC /* VLVAppDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = 68F301ECD298F35EA655E481 /* VLVAppDelegate.m */; };
+		3511532803EEAB982ADBBB5C /* VLVBootChain.m in Sources */ = {isa = PBXBuildFile; fileRef = FA5C58A299F8CF3B6DD735C6 /* VLVBootChain.m */; };
 		BEB66A15AE123B4D327CDBAC /* VLVCatalog.m in Sources */ = {isa = PBXBuildFile; fileRef = E1674FAA09A04306BF116166 /* VLVCatalog.m */; };
 		68E23C16E1C475466655063C /* VLVDownloadManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 2C475627D0D08FD03864A0B7 /* VLVDownloadManager.m */; };
 		F119440719B9ACAC719FE5C1 /* VLVLog.m in Sources */ = {isa = PBXBuildFile; fileRef = B969235E93E61FABD9CF7D00 /* VLVLog.m */; };
 		C7E451FB0488817A18B2FB02 /* VLVPaths.m in Sources */ = {isa = PBXBuildFile; fileRef = EFBDC26AE2C8C48E952E87F6 /* VLVPaths.m */; };
 		3EB867DBD75FF19B02F876E1 /* VLVProcess.m in Sources */ = {isa = PBXBuildFile; fileRef = 65C58A417CC4F330335A7D1E /* VLVProcess.m */; };
+		0843DD342F61712410CE6AB4 /* VLVRuntimeInspector.m in Sources */ = {isa = PBXBuildFile; fileRef = 5AEAF0CB9573C2870733D28A /* VLVRuntimeInspector.m */; };
 		F3DEB1F2867AE02D6584F7FE /* VLVSHA256.m in Sources */ = {isa = PBXBuildFile; fileRef = AE8B8FFC0D879F826D2FFE06 /* VLVSHA256.m */; };
+		5AED34073F6E9BF580C0840C /* VLVSimulatorHome.m in Sources */ = {isa = PBXBuildFile; fileRef = D4D8F3EFA7027E786126DD08 /* VLVSimulatorHome.m */; };
 		1CBC959EC3510E2A674E64A2 /* VLVState.m in Sources */ = {isa = PBXBuildFile; fileRef = 7441F7FB3467124ED84D1755 /* VLVState.m */; };
 		9112CDEB56439ECE8EF103EF /* VLVZip.m in Sources */ = {isa = PBXBuildFile; fileRef = DCC9A8D8A944970404DF62FC /* VLVZip.m */; };
 		FCA9838BBF604142B0AC15B5 /* VLVBooter.m in Sources */ = {isa = PBXBuildFile; fileRef = 2A5B691FC8C475D736E55C5E /* VLVBooter.m */; };
@@ -43,12 +46,15 @@
 /* End PBXBuildFile section */
 /* Begin PBXFileReference section */
 		68F301ECD298F35EA655E481 /* VLVAppDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVAppDelegate.m; sourceTree = "<group>"; };
+		FA5C58A299F8CF3B6DD735C6 /* VLVBootChain.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVBootChain.m; sourceTree = "<group>"; };
 		E1674FAA09A04306BF116166 /* VLVCatalog.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVCatalog.m; sourceTree = "<group>"; };
 		2C475627D0D08FD03864A0B7 /* VLVDownloadManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVDownloadManager.m; sourceTree = "<group>"; };
 		B969235E93E61FABD9CF7D00 /* VLVLog.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVLog.m; sourceTree = "<group>"; };
 		EFBDC26AE2C8C48E952E87F6 /* VLVPaths.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVPaths.m; sourceTree = "<group>"; };
 		65C58A417CC4F330335A7D1E /* VLVProcess.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVProcess.m; sourceTree = "<group>"; };
+		5AEAF0CB9573C2870733D28A /* VLVRuntimeInspector.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVRuntimeInspector.m; sourceTree = "<group>"; };
 		AE8B8FFC0D879F826D2FFE06 /* VLVSHA256.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVSHA256.m; sourceTree = "<group>"; };
+		D4D8F3EFA7027E786126DD08 /* VLVSimulatorHome.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVSimulatorHome.m; sourceTree = "<group>"; };
 		7441F7FB3467124ED84D1755 /* VLVState.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVState.m; sourceTree = "<group>"; };
 		DCC9A8D8A944970404DF62FC /* VLVZip.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVZip.m; sourceTree = "<group>"; };
 		2A5B691FC8C475D736E55C5E /* VLVBooter.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVBooter.m; sourceTree = "<group>"; };
@@ -66,12 +72,15 @@
 		FE22ED2D333BC110FCDE1715 /* VLVTheme.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVTheme.m; sourceTree = "<group>"; };
 		B55605F0A3ABA4804CE50762 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		9D10F3366168EF0D0F520045 /* VLVAppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVAppDelegate.h; sourceTree = "<group>"; };
+		339E9C5026E01DBA879BDD28 /* VLVBootChain.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVBootChain.h; sourceTree = "<group>"; };
 		837034FF3CF033AFBCBC129B /* VLVCatalog.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVCatalog.h; sourceTree = "<group>"; };
 		F1810864C841BB6797882916 /* VLVDownloadManager.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVDownloadManager.h; sourceTree = "<group>"; };
 		6EEA0D2912EEFB1E9CD02F85 /* VLVLog.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVLog.h; sourceTree = "<group>"; };
 		691419423541A4E912B9C16B /* VLVPaths.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVPaths.h; sourceTree = "<group>"; };
 		67D7774926C02DF3A6E1ABED /* VLVProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVProcess.h; sourceTree = "<group>"; };
+		AA8F28ABC2027537B86A95D0 /* VLVRuntimeInspector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVRuntimeInspector.h; sourceTree = "<group>"; };
 		42787E7F38400C03D004E6C5 /* VLVSHA256.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSHA256.h; sourceTree = "<group>"; };
+		9A92DB480002CECAED137BFB /* VLVSimulatorHome.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSimulatorHome.h; sourceTree = "<group>"; };
 		43F31F61393B3D5F95436D87 /* VLVState.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVState.h; sourceTree = "<group>"; };
 		0DB937005488BD94D5B6C460 /* VLVZip.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVZip.h; sourceTree = "<group>"; };
 		AEAF238C88D8A6C1DCA8F03B /* VLVBooter.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVBooter.h; sourceTree = "<group>"; };
@@ -138,20 +147,26 @@
 			9D10F3366168EF0D0F520045 /* VLVAppDelegate.h */,
 		); path = App; sourceTree = "<group>"; };
 		D879917506C3BFB28269A89F /* Core */ = {isa = PBXGroup; children = (
+			FA5C58A299F8CF3B6DD735C6 /* VLVBootChain.m */,
 			E1674FAA09A04306BF116166 /* VLVCatalog.m */,
 			2C475627D0D08FD03864A0B7 /* VLVDownloadManager.m */,
 			B969235E93E61FABD9CF7D00 /* VLVLog.m */,
 			EFBDC26AE2C8C48E952E87F6 /* VLVPaths.m */,
 			65C58A417CC4F330335A7D1E /* VLVProcess.m */,
+			5AEAF0CB9573C2870733D28A /* VLVRuntimeInspector.m */,
 			AE8B8FFC0D879F826D2FFE06 /* VLVSHA256.m */,
+			D4D8F3EFA7027E786126DD08 /* VLVSimulatorHome.m */,
 			7441F7FB3467124ED84D1755 /* VLVState.m */,
 			DCC9A8D8A944970404DF62FC /* VLVZip.m */,
+			339E9C5026E01DBA879BDD28 /* VLVBootChain.h */,
 			837034FF3CF033AFBCBC129B /* VLVCatalog.h */,
 			F1810864C841BB6797882916 /* VLVDownloadManager.h */,
 			6EEA0D2912EEFB1E9CD02F85 /* VLVLog.h */,
 			691419423541A4E912B9C16B /* VLVPaths.h */,
 			67D7774926C02DF3A6E1ABED /* VLVProcess.h */,
+			AA8F28ABC2027537B86A95D0 /* VLVRuntimeInspector.h */,
 			42787E7F38400C03D004E6C5 /* VLVSHA256.h */,
+			9A92DB480002CECAED137BFB /* VLVSimulatorHome.h */,
 			43F31F61393B3D5F95436D87 /* VLVState.h */,
 			0DB937005488BD94D5B6C460 /* VLVZip.h */,
 		); path = Core; sourceTree = "<group>"; };
@@ -225,12 +240,15 @@
 /* Begin PBXSourcesBuildPhase section */
 		94283B0C6857D1E4C77DFD73 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			5D6D0563F89E3E36E196D6FC /* VLVAppDelegate.m in Sources */,
+			3511532803EEAB982ADBBB5C /* VLVBootChain.m in Sources */,
 			BEB66A15AE123B4D327CDBAC /* VLVCatalog.m in Sources */,
 			68E23C16E1C475466655063C /* VLVDownloadManager.m in Sources */,
 			F119440719B9ACAC719FE5C1 /* VLVLog.m in Sources */,
 			C7E451FB0488817A18B2FB02 /* VLVPaths.m in Sources */,
 			3EB867DBD75FF19B02F876E1 /* VLVProcess.m in Sources */,
+			0843DD342F61712410CE6AB4 /* VLVRuntimeInspector.m in Sources */,
 			F3DEB1F2867AE02D6584F7FE /* VLVSHA256.m in Sources */,
+			5AED34073F6E9BF580C0840C /* VLVSimulatorHome.m in Sources */,
 			1CBC959EC3510E2A674E64A2 /* VLVState.m in Sources */,
 			9112CDEB56439ECE8EF103EF /* VLVZip.m in Sources */,
 			FCA9838BBF604142B0AC15B5 /* VLVBooter.m in Sources */,
