@@ -1,4 +1,5 @@
 #import "VLVOptionRow.h"
+#import "VLVLog.h"
 #import "VLVTheme.h"
 
 @interface VLVOptionRow ()
@@ -110,6 +111,18 @@
     [super setEnabled:enabled];
     self.alpha = enabled ? 1.0 : 0.45;
     self.userInteractionEnabled = enabled;
+}
+
+- (void)layoutSubviews
+{
+    [super layoutSubviews];
+    static int probes = 0;
+    if (probes < 8 && self.bounds.size.height > 0) {
+        probes++;
+        VLVLog(@"Row '%@': value='%@' frame=%@ hidden=%d row=%@",
+               self.title, self.valueLabel.text, NSStringFromCGRect(self.valueLabel.frame),
+               self.valueLabel.hidden, NSStringFromCGRect(self.bounds));
+    }
 }
 
 @end
