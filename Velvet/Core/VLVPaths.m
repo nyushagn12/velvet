@@ -134,6 +134,9 @@ NSString *VLVFormatBytes(unsigned long long bytes)
         formatter.countStyle = NSByteCountFormatterCountStyleFile;
         formatter.allowedUnits = NSByteCountFormatterUseAll;
     });
+    if (bytes == 0) {
+        return @"0 bytes";
+    }
     return [formatter stringFromByteCount:(long long)bytes];
 }
 

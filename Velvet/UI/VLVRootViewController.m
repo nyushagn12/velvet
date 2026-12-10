@@ -350,6 +350,8 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     self.profileRow.value = profile.name;
     self.profileRow.subtitle = [NSString stringWithFormat:@"%@ · %@", profile.identifier,
                                                           profile.notes.length ? profile.notes : @"Hardware profile"];
+    VLVLog(@"Refresh: target=%@ engine=%@ profile=%@ (%@)", target.identifier, engine.identifier,
+           profile.name, profile.identifier);
 
     BOOL downloading = [VLVDownloadManager shared].downloading;
     BOOL booting = [VLVBooter isBooting];
