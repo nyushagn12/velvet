@@ -52,6 +52,9 @@
     textStack.spacing = 3;
     textStack.alignment = UIStackViewAlignmentLeading;
     textStack.translatesAutoresizingMaskIntoConstraints = NO;
+    // The stack (and its labels) must not hit-test: a touch inside the row has
+    // to reach the UIControl itself, otherwise only the chevron area responds.
+    textStack.userInteractionEnabled = NO;
 
     [self addSubview:textStack];
     [self addSubview:_badgeLabel];

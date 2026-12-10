@@ -418,7 +418,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
         }
         case VLVStageReadyToSetup:
             self.stepLabel.text = @"Payload ready";
-            self.detailLabel.text = [NSString stringWithFormat:@"Prepared for %@ · %@.",
+            self.detailLabel.text = [NSString stringWithFormat:@"Downloaded. Set it up with %@ for %@.",
                                                                self.engine.displayName, self.profile.name];
             break;
         case VLVStageSettingUp:
