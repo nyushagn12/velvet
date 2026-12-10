@@ -1,0 +1,70 @@
+{
+  "_comment": [
+    "Velvet image catalog. Host your own simulator payloads and fill in",
+    "url / sha256 / size before shipping. An empty url disables Download for",
+    "that target; users can still import a .simruntime or .zip via Files.",
+    "requiredEngine: null = any engine, otherwise the engine id allowed to boot it.",
+    "Engine ids: solarium, legacy, sol."
+  ],
+  "targets": [
+    {
+      "id": "ios26",
+      "name": "iOS 26",
+      "version": "26.0",
+      "notes": "Default target. Tuned for Solarium.",
+      "experimental": false,
+      "requiredEngine": null,
+      "url": "",
+      "sha256": "",
+      "size": 0
+    },
+    {
+      "id": "ios27",
+      "name": "iOS 27",
+      "version": "27.0",
+      "notes": "Experimental. Requires Sol.",
+      "experimental": true,
+      "requiredEngine": "sol",
+      "url": "",
+      "sha256": "",
+      "size": 0
+    },
+    {
+      "id": "ios18",
+      "name": "iOS 18",
+      "version": "18.0",
+      "notes": "Experimental. Requires Sol.",
+      "experimental": true,
+      "requiredEngine": "sol",
+      "url": "",
+      "sha256": "",
+      "size": 0
+    }
+  ],
+  "profiles": [
+    {
+      "id": "iPhone10,2",
+      "name": "iPhone 8 Plus",
+      "notes": "Native A11 profile.",
+      "experimental": false
+    },
+    {
+      "id": "iPhone15,3",
+      "name": "iPhone 14 Pro Max",
+      "notes": "Spoofed hardware profile.",
+      "experimental": false
+    },
+    {
+      "id": "iPhone16,2",
+      "name": "iPhone 15 Pro Max",
+      "notes": "Spoofed hardware profile.",
+      "experimental": false
+    },
+    {
+      "id": "iPhone17,1",
+      "name": "iPhone 16 Pro",
+      "notes": "Spoofed hardware profile.",
+      "experimental": false
+    }
+  ]
+}

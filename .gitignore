@@ -1,0 +1,7 @@
+.theos/
+packages/
+build/
+DerivedData/
+*.deb
+*.dSYM
+.DS_Store

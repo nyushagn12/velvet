@@ -1,0 +1,15 @@
+build:
+  framework: ios
+  profiles:
+    development:
+      ios:
+        app_id: "8cd755be-fbcb-444e-8340-d4bd760248dd"
+        build_commands:
+          - name: Build Velvet for the iOS Simulator
+            run: >-
+              xcodebuild -project Velvet.xcodeproj -scheme Velvet
+              -configuration Release -sdk iphonesimulator
+              -destination 'generic/platform=iOS Simulator'
+              -derivedDataPath build ARCHS=arm64
+        output_path: build/Build/Products/Release-iphonesimulator/*.app
+        image: ios-macos-26-xcode-26.5

@@ -1,0 +1,411 @@
+#import "VLVDownloadManager.h"
+#import "VLVCatalog.h"
+#import "VLVLog.h"
+#import "VLVPaths.h"
+#import "VLVSHA256.h"
+#import "VLVState.h"
+#include <TargetConditionals.h>
+
+NSString *const VLVDownloadErrorDomain = @"com.hxrizxn.velvet.download";
+
+typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
+    VLVDownloadErrorNoSource = 1,
+    VLVDownloadErrorBusy = 2,
+    VLVDownloadErrorChecksumMismatch = 3,
+    VLVDownloadErrorImportFailed = 4,
+};
+
+@interface VLVDownloadManager () <NSURLSessionDownloadDelegate>
+@property (nonatomic, strong, nullable) NSURLSession *session;
+@property (nonatomic, strong, nullable) NSURLSessionDownloadTask *task;
+@property (nonatomic, copy, nullable) NSString *activeTargetID;
+@property (nonatomic, strong, nullable) VLVSimulatorTarget *activeTarget;
+@property (nonatomic, copy, nullable) VLVDownloadProgressHandler progressHandler;
+@property (nonatomic, copy, nullable) VLVDownloadCompletionHandler completionHandler;
+@property (nonatomic, strong, nullable) dispatch_source_t simulationTimer;
+@property (nonatomic) double simulatedFraction;
+@end
+
+@implementation VLVDownloadManager
+
++ (instancetype)shared
+{
+    static VLVDownloadManager *manager;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        manager = [[VLVDownloadManager alloc] init];
+    });
+    return manager;
+}
+
+- (BOOL)isDownloading
+{
+    return self.activeTargetID != nil;
+}
+
+#pragma mark - Paths
+
+- (NSString *)payloadPathForTarget:(VLVSimulatorTarget *)target extension:(NSString *)extension
+{
+    NSString *safeExtension = extension.length > 0 ? extension : @"payload";
+    NSString *name = [NSString stringWithFormat:@"%@.%@", target.identifier, safeExtension];
+    return [VLVImagesDirectory() stringByAppendingPathComponent:name];
+}
+
+- (nullable NSString *)existingPayloadPathForTarget:(VLVSimulatorTarget *)target
+{
+    VLVImageRecord *record = [[VLVState shared] imageForTarget:target.identifier];
+    if (record.payloadPath.length > 0) {
+        return record.payloadPath;
+    }
+
+    NSArray<NSString *> *contents =
+        [[NSFileManager defaultManager] contentsOfDirectoryAtPath:VLVImagesDirectory() error:NULL];
+    for (NSString *name in contents) {
+        if ([name hasPrefix:[target.identifier stringByAppendingString:@"."]] &&
+            ![name hasSuffix:@".resume"] && ![name hasSuffix:@".part"]) {
+            return [VLVImagesDirectory() stringByAppendingPathComponent:name];
+        }
+    }
+    return nil;
+}
+
+- (NSString *)resumeDataPathForTarget:(VLVSimulatorTarget *)target
+{
+    return [VLVImagesDirectory() stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@.resume", target.identifier]];
+}
+
+#pragma mark - Public
+
+- (BOOL)startDownloadForTarget:(VLVSimulatorTarget *)target
+                      progress:(nullable VLVDownloadProgressHandler)progress
+                    completion:(VLVDownloadCompletionHandler)completion
+{
+    if (self.downloading) {
+        NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                             code:VLVDownloadErrorBusy
+                                         userInfo:@{NSLocalizedDescriptionKey :
+                                                        @"Another download is already running."}];
+        completion(nil, error);
+        return NO;
+    }
+
+    NSString *source = target.sourceURL;
+    if (source.length == 0) {
+        NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                             code:VLVDownloadErrorNoSource
+                                         userInfo:@{NSLocalizedDescriptionKey :
+                                                        @"No download source is configured for this target."}];
+        completion(nil, error);
+        return NO;
+    }
+
+    NSURL *url = [NSURL URLWithString:source];
+    if (url == nil) {
+        NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                             code:VLVDownloadErrorNoSource
+                                         userInfo:@{NSLocalizedDescriptionKey : @"The download URL is invalid."}];
+        completion(nil, error);
+        return NO;
+    }
+
+    self.activeTargetID = target.identifier;
+    self.activeTarget = target;
+    self.progressHandler = progress;
+    self.completionHandler = completion;
+
+    VLVLog(@"Download: starting %@ from %@", target.name, url.host ?: source);
+
+#if TARGET_OS_SIMULATOR
+    [self beginSimulatedDownloadForTarget:target];
+#else
+    NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
+    configuration.timeoutIntervalForResource = 12 * 60 * 60;
+    configuration.timeoutIntervalForRequest = 60;
+    self.session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:nil];
+
+    NSData *resumeData = [NSData dataWithContentsOfFile:[self resumeDataPathForTarget:target]];
+    if (resumeData.length > 0) {
+        VLVLog(@"Download: resuming previous attempt.");
+        self.task = [self.session downloadTaskWithResumeData:resumeData];
+    } else {
+        self.task = [self.session downloadTaskWithURL:url];
+    }
+    [self.task resume];
+#endif
+    return YES;
+}
+
+- (void)cancel
+{
+#if TARGET_OS_SIMULATOR
+    if (self.simulationTimer) {
+        dispatch_source_cancel(self.simulationTimer);
+        self.simulationTimer = nil;
+    }
+    if (self.activeTargetID != nil) {
+        VLVLog(@"Download: cancelled.");
+        NSError *error = [NSError errorWithDomain:NSURLErrorDomain
+                                             code:NSURLErrorCancelled
+                                         userInfo:@{NSLocalizedDescriptionKey : @"Download cancelled."}];
+        [self finishWithPath:nil error:error];
+    }
+#else
+    if (self.task == nil) {
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self.task cancelByProducingResumeData:^(NSData *_Nullable resumeData) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (resumeData.length > 0 && self.activeTarget != nil) {
+            [resumeData writeToFile:[self resumeDataPathForTarget:self.activeTarget] atomically:YES];
+        }
+        VLVLog(@"Download: cancelled.");
+        NSError *error = [NSError errorWithDomain:NSURLErrorDomain
+                                             code:NSURLErrorCancelled
+                                         userInfo:@{NSLocalizedDescriptionKey : @"Download cancelled."}];
+        [self finishWithPath:nil error:error];
+    }];
+#endif
+}
+
+- (void)finishWithPath:(nullable NSString *)path error:(nullable NSError *)error
+{
+    VLVDownloadCompletionHandler completion = self.completionHandler;
+    self.completionHandler = nil;
+    self.progressHandler = nil;
+    self.activeTargetID = nil;
+    self.activeTarget = nil;
+    self.task = nil;
+
+    if (completion) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(path, error);
+        });
+    }
+}
+
+#pragma mark - Import
+
+- (nullable NSString *)storeImportedFileAtURL:(NSURL *)url
+                                    forTarget:(VLVSimulatorTarget *)target
+                                        error:(NSError *_Nullable *_Nullable)error
+{
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *extension = url.pathExtension.length > 0 ? url.pathExtension : @"simruntime";
+    NSString *destination = [self payloadPathForTarget:target extension:extension];
+
+    VLVRemoveItem(destination, NULL);
+
+    BOOL isDirectory = NO;
+    if (![fm fileExistsAtPath:url.path isDirectory:&isDirectory]) {
+        if (error) {
+            *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                         code:VLVDownloadErrorImportFailed
+                                     userInfo:@{NSLocalizedDescriptionKey : @"The selected file no longer exists."}];
+        }
+        return nil;
+    }
+
+    NSError *copyError = nil;
+    BOOL moved = [fm moveItemAtPath:url.path toPath:destination error:&copyError];
+    if (!moved) {
+        copyError = nil;
+        moved = [fm copyItemAtPath:url.path toPath:destination error:&copyError];
+    }
+    if (!moved) {
+        VLVLog(@"Import: failed (%@).", copyError.localizedDescription);
+        if (error) {
+            *error = copyError;
+        }
+        return nil;
+    }
+
+    VLVLog(@"Import: stored %@ (%@).", destination.lastPathComponent,
+           VLVFormatBytes(VLVSizeOfItem(destination)));
+    return destination;
+}
+
+#pragma mark - NSURLSessionDownloadDelegate
+
+- (void)URLSession:(NSURLSession *)session
+                 downloadTask:(NSURLSessionDownloadTask *)downloadTask
+                 didWriteData:(int64_t)bytesWritten
+            totalBytesWritten:(int64_t)totalBytesWritten
+    totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
+{
+    int64_t expected = totalBytesExpectedToWrite;
+    if (expected <= 0 && self.activeTarget.expectedSize > 0) {
+        expected = self.activeTarget.expectedSize;
+    }
+    double fraction = expected > 0 ? (double)totalBytesWritten / (double)expected : 0.0;
+
+    VLVDownloadProgressHandler handler = self.progressHandler;
+    if (handler) {
+        handler(MIN(fraction, 1.0), totalBytesWritten, expected);
+    }
+}
+
+- (void)URLSession:(NSURLSession *)session
+                 downloadTask:(NSURLSessionDownloadTask *)downloadTask
+    didFinishDownloadingToURL:(NSURL *)location
+{
+    VLVSimulatorTarget *target = self.activeTarget;
+    if (target == nil) {
+        return;
+    }
+
+    NSString *extension = downloadTask.originalRequest.URL.pathExtension;
+    NSString *destination = [self payloadPathForTarget:target
+                                             extension:extension.length > 0 ? extension : @"payload"];
+    VLVRemoveItem(destination, NULL);
+
+    NSError *moveError = nil;
+    if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:[NSURL fileURLWithPath:destination]
+                                                 error:&moveError]) {
+        [self finishWithPath:nil error:moveError];
+        return;
+    }
+
+    VLVRemoveItem([self resumeDataPathForTarget:target], NULL);
+
+    if (target.sha256.length > 0) {
+        VLVLog(@"Download: verifying SHA-256…");
+        NSString *actual = [VLVSHA256 hashOfFileAtPath:destination];
+        if (![actual.lowercaseString isEqualToString:target.sha256.lowercaseString]) {
+            VLVRemoveItem(destination, NULL);
+            NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                                 code:VLVDownloadErrorChecksumMismatch
+                                             userInfo:@{NSLocalizedDescriptionKey :
+                                                            @"Checksum mismatch. The download was discarded."}];
+            VLVLog(@"Download: checksum mismatch (%@ != %@).", actual, target.sha256);
+            [self finishWithPath:nil error:error];
+            return;
+        }
+        VLVLog(@"Download: checksum verified.");
+    }
+
+    VLVLog(@"Download: finished %@ (%@).", destination.lastPathComponent,
+           VLVFormatBytes(VLVSizeOfItem(destination)));
+    [self finishWithPath:destination error:nil];
+}
+
+- (void)URLSession:(NSURLSession *)session
+                    task:(NSURLSessionTask *)task
+    didCompleteWithError:(nullable NSError *)error
+{
+    if (error == nil || self.completionHandler == nil) {
+        return;
+    }
+
+    if ([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled) {
+        return; // cancelByProducingResumeData already reported the cancellation.
+    }
+
+    NSData *resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData];
+    if (resumeData.length > 0 && self.activeTarget != nil) {
+        [resumeData writeToFile:[self resumeDataPathForTarget:self.activeTarget] atomically:YES];
+    }
+
+    VLVLog(@"Download: failed (%@).", error.localizedDescription);
+    [self finishWithPath:nil error:error];
+}
+
+#pragma mark - Simulator stub
+
+#if TARGET_OS_SIMULATOR
+
+- (void)beginSimulatedDownloadForTarget:(VLVSimulatorTarget *)target
+{
+    // No jailbreak, no real runtime payloads: produce a structurally valid
+    // .simruntime so the whole flow can be exercised on a stock simulator.
+    self.simulatedFraction = 0.0;
+    long long total = target.expectedSize > 0 ? target.expectedSize : 6400000000LL;
+    VLVLog(@"Download: simulator mode, generating placeholder runtime.");
+
+    __weak typeof(self) weakSelf = self;
+    dispatch_source_t timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+                                                     dispatch_get_main_queue());
+    dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 50 * NSEC_PER_MSEC, 10 * NSEC_PER_MSEC);
+    dispatch_source_set_event_handler(timer, ^{
+        __strong typeof(weakSelf) self = weakSelf;
+        if (self == nil || self.completionHandler == nil) {
+            if (timer) {
+                dispatch_source_cancel(timer);
+            }
+            return;
+        }
+
+        self.simulatedFraction = MIN(1.0, self.simulatedFraction + 0.035);
+        long long received = (long long)(self.simulatedFraction * (double)total);
+        if (self.progressHandler) {
+            self.progressHandler(self.simulatedFraction, received, total);
+        }
+
+        if (self.simulatedFraction >= 1.0) {
+            dispatch_source_cancel(timer);
+            self.simulationTimer = nil;
+            [self finishSimulatedDownloadForTarget:target];
+        }
+    });
+    self.simulationTimer = timer;
+    dispatch_resume(timer);
+}
+
+- (void)finishSimulatedDownloadForTarget:(VLVSimulatorTarget *)target
+{
+    NSError *error = nil;
+    NSString *runtime = [self createPlaceholderRuntimeForTarget:target error:&error];
+    if (runtime == nil) {
+        [self finishWithPath:nil error:error];
+        return;
+    }
+
+    VLVLog(@"Download: placeholder runtime ready (%@).", VLVFormatBytes(VLVSizeOfItem(runtime)));
+    [self finishWithPath:runtime error:nil];
+}
+
+- (nullable NSString *)createPlaceholderRuntimeForTarget:(VLVSimulatorTarget *)target
+                                                   error:(NSError *_Nullable *_Nullable)error
+{
+    NSString *name = [NSString stringWithFormat:@"iOS %@.simruntime", target.version.length ? target.version : @"26.0"];
+    NSString *runtime = [VLVImagesDirectory() stringByAppendingPathComponent:name];
+    NSString *contents = [runtime stringByAppendingPathComponent:@"Contents"];
+    NSString *root = [contents stringByAppendingPathComponent:@"Resources/RuntimeRoot"];
+
+    VLVRemoveItem(runtime, NULL);
+    NSFileManager *fm = [NSFileManager defaultManager];
+    for (NSString *directory in @[root,
+                                  [root stringByAppendingPathComponent:@"System/Library"],
+                                  [root stringByAppendingPathComponent:@"Applications"],
+                                  [root stringByAppendingPathComponent:@"usr/lib"]]) {
+        if (![fm createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:error]) {
+            return nil;
+        }
+    }
+
+    NSDictionary *plist = @{
+        @"CFBundleIdentifier" : [NSString stringWithFormat:@"com.apple.CoreSimulator.SimRuntime.iOS-%@",
+                                 target.version],
+        @"CFBundleName" : name,
+        @"CFBundleVersion" : target.version ?: @"26.0",
+        @"CFBundlePackageType" : @"SIFR",
+        @"DTPlatformName" : @"iphonesimulator",
+        @"DTPlatformVersion" : target.version ?: @"26.0",
+    };
+    if (![plist writeToFile:[contents stringByAppendingPathComponent:@"Info.plist"] atomically:YES]) {
+        if (error) {
+            *error = [NSError errorWithDomain:VLVDownloadErrorDomain
+                                         code:VLVDownloadErrorImportFailed
+                                     userInfo:@{NSLocalizedDescriptionKey :
+                                                    @"Could not write the placeholder runtime."}];
+        }
+        return nil;
+    }
+    return runtime;
+}
+
+#endif
+
+@end
