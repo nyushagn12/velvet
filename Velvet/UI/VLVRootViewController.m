@@ -77,6 +77,18 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (void)viewDidAppear:(BOOL)animated
+{
+    [super viewDidAppear:animated];
+
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        VLVLog(@"ROW target: %@", [self.targetRow vlv_state]);
+        VLVLog(@"ROW engine: %@", [self.engineRow vlv_state]);
+        VLVLog(@"ROW profile: %@", [self.profileRow vlv_state]);
+    });
+}
+
 - (UIStatusBarStyle)preferredStatusBarStyle
 {
     return UIStatusBarStyleLightContent;
@@ -169,8 +181,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     return card;
 }
 
-- (UIView *)separator
-{
+- (UIView *)separator{
     UIView *line = [[UIView alloc] init];
     line.backgroundColor = [VLVTheme border];
     [line.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale].active = YES;

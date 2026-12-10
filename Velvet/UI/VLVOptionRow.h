@@ -11,6 +11,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Small pill shown next to the value, e.g. "EXPERIMENTAL".
 @property (nonatomic, copy, nullable) NSString *badge;
 
+/// Debug helper describing the labels and their frames.
+- (NSString *)vlv_state;
+
 @end
 
 NS_ASSUME_NONNULL_END

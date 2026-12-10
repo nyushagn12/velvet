@@ -116,15 +116,18 @@
 - (void)layoutSubviews
 {
     [super layoutSubviews];
-    static int probes = 0;
-    if (probes < 9 && self.window != nil) {
-        probes++;
-        VLVLog(@"Row '%@': value='%@' valueFrame=%@ titleFrame=%@ subtitleFrame=%@",
-               self.title, self.valueLabel.text,
-               NSStringFromCGRect(self.valueLabel.frame),
-               NSStringFromCGRect(self.titleLabel.frame),
-               NSStringFromCGRect(self.subtitleLabel.frame));
-    }
+}
+
+- (NSString *)vlv_state
+{
+    return [NSString stringWithFormat:
+            @"'%@' row=%@ title='%@' %@ value='%@' %@ sub='%@' %@ hiddenT=%d hiddenV=%d hiddenS=%d hiddenB=%d",
+            self.title, NSStringFromCGRect(self.bounds),
+            self.titleLabel.text, NSStringFromCGRect(self.titleLabel.frame),
+            self.valueLabel.text, NSStringFromCGRect(self.valueLabel.frame),
+            self.subtitleLabel.text, NSStringFromCGRect(self.subtitleLabel.frame),
+            self.titleLabel.hidden, self.valueLabel.hidden,
+            self.subtitleLabel.hidden, self.badgeLabel.hidden];
 }
 
 @end
