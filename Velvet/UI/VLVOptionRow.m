@@ -1,5 +1,4 @@
 #import "VLVOptionRow.h"
-#import "VLVLog.h"
 #import "VLVTheme.h"
 
 @interface VLVOptionRow ()
@@ -121,18 +120,6 @@
     [super setEnabled:enabled];
     self.alpha = enabled ? 1.0 : 0.45;
     self.userInteractionEnabled = enabled;
-}
-
-- (NSString *)vlv_state
-{
-    return [NSString stringWithFormat:
-            @"'%@' row=%@ title='%@' %@ value='%@' %@ sub='%@' %@ badge='%@' %@",
-            self.title, NSStringFromCGRect(self.bounds),
-            self.titleLabel.text, NSStringFromCGRect(self.titleLabel.frame),
-            self.valueLabel.text, NSStringFromCGRect(self.valueLabel.frame),
-            self.subtitleLabel.text, NSStringFromCGRect(self.subtitleLabel.frame),
-            self.badgeLabel.hidden ? @"(hidden)" : self.badgeLabel.text,
-            NSStringFromCGRect(self.badgeLabel.frame)];
 }
 
 @end

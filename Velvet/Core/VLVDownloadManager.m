@@ -92,6 +92,13 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     NSString *source = target.sourceURL;
+#if TARGET_OS_SIMULATOR
+    // Simulator builds fabricate a placeholder payload, so no source URL is
+    // needed to exercise the flow.
+    if (source.length == 0) {
+        source = @"simulator://placeholder";
+    }
+#endif
     if (source.length == 0) {
         NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
                                              code:VLVDownloadErrorNoSource

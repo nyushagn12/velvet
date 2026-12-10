@@ -77,18 +77,6 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (void)viewDidAppear:(BOOL)animated
-{
-    [super viewDidAppear:animated];
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        VLVLog(@"ROW target: %@", [self.targetRow vlv_state]);
-        VLVLog(@"ROW engine: %@", [self.engineRow vlv_state]);
-        VLVLog(@"ROW profile: %@", [self.profileRow vlv_state]);
-    });
-}
-
 - (UIStatusBarStyle)preferredStatusBarStyle
 {
     return UIStatusBarStyleLightContent;
@@ -361,8 +349,6 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     self.profileRow.value = profile.name;
     self.profileRow.subtitle = [NSString stringWithFormat:@"%@ · %@", profile.identifier,
                                                           profile.notes.length ? profile.notes : @"Hardware profile"];
-    VLVLog(@"Refresh: target=%@ engine=%@ profile=%@ (%@)", target.identifier, engine.identifier,
-           profile.name, profile.identifier);
 
     BOOL downloading = [VLVDownloadManager shared].downloading;
     BOOL booting = [VLVBooter isBooting];
