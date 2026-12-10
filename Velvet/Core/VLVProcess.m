@@ -148,6 +148,14 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     posix_spawn_file_actions_addclose(&actions, fds[0]);
     posix_spawn_file_actions_addclose(&actions, fds[1]);
 
+    // Put the child in its own process group: a supervisor helper spawns
+    // launchd_sim and its services, and stopping the supervisor must stop the
+    // whole tree, not just the leader (whose children keep the pipe open).
+    posix_spawnattr_t attributes;
+    posix_spawnattr_init(&attributes);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&attributes, 0);
+
     NSMutableArray<NSString *> *argvStrings = [NSMutableArray arrayWithObject:executable.lastPathComponent];
     [argvStrings addObjectsFromArray:arguments ?: @[]];
 
@@ -158,14 +166,15 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     argv[argvStrings.count] = NULL;
 
     pid_t child = 0;
-    int spawnResult = posix_spawn(&child, executable.fileSystemRepresentation, &actions, NULL, argv,
-                                  childEnvironment);
+    int spawnResult = posix_spawn(&child, executable.fileSystemRepresentation, &actions, &attributes,
+                                  argv, childEnvironment);
 
     for (NSUInteger i = 0; i < argvStrings.count; i++) {
         free(argv[i]);
     }
     free(argv);
     VLVFreeChildEnvironment(childEnvironment);
+    posix_spawnattr_destroy(&attributes);
     posix_spawn_file_actions_destroy(&actions);
     close(fds[1]);
 
@@ -329,7 +338,10 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 - (void)terminate
 {
     if (self.running && self.pid > 0) {
-        kill(self.pid, SIGTERM);
+        // Negative pid: signal the whole process group created at spawn time.
+        if (kill(-self.pid, SIGTERM) != 0) {
+            kill(self.pid, SIGTERM);
+        }
     }
 }
 

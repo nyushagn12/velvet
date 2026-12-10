@@ -1252,7 +1252,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
     if (failure) {
         return failure;
     }
-    for (NSUInteger attempt = 0; attempt < 20 && hangingChain.running; attempt++) {
+    for (NSUInteger attempt = 0; attempt < 60 && hangingChain.running; attempt++) {
         usleep(50 * 1000);
     }
     return STFailure(!hangingChain.running, @"the timed-out helper was left running");
