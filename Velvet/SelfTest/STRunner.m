@@ -485,6 +485,21 @@ static NSString *STScratchDirectory(NSString *name)
         return failure;
     }
 
+    // Children must never inherit an empty PATH: helpers shell out, and a bare
+    // `sleep`/`launchctl` would fail with "command not found".
+    error = nil;
+    launched = [VLVProcess runAndWait:@"/bin/sh"
+                            arguments:@[ @"-c", @"printf '%s' \"$PATH\"" ]
+                               status:&status
+                               output:&output
+                                error:&error];
+    failure = STFailure(launched && status == 0 && output.length > 0,
+                        @"children get no PATH (status %d, output %@)",
+                        status, output ?: @"(none)");
+    if (failure) {
+        return failure;
+    }
+
     error = nil;
     launched = [VLVProcess runAndWait:@"/usr/bin/velvet-does-not-exist"
                             arguments:@[]
@@ -1150,7 +1165,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                             "echo 'sim26booter 2.0'\n"
                             "echo 'launchd_sim: started'\n"
                             "echo 'VELVET_BOOT_READY 4242'\n"
-                            "sleep 10\n")) {
+                            "/bin/sleep 10\n")) {
         return @"could not write the ready helper";
     }
 
@@ -1218,7 +1233,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
 
     // A helper that never reports readiness must time out and be stopped.
     NSString *hanging = [helpers stringByAppendingPathComponent:@"hanging-helper"];
-    STWriteExecutable(hanging, @"#!/bin/sh\nsleep 30\n");
+    STWriteExecutable(hanging, @"#!/bin/sh\n/bin/sleep 30\n");
     VLVBootChain *hangingChain = [VLVBootChain chainWithRuntimePath:runtime
                                                     setupDirectory:setup
                                                           targetID:@"ios26"

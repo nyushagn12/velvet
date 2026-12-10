@@ -202,8 +202,6 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     if (self.simulationTimer) {
         dispatch_source_cancel(self.simulationTimer);
         self.simulationTimer = nil;
-    }
-    if (self.activeTargetID != nil) {
         VLVLog(@"Download: cancelled.");
         NSError *error = [NSError errorWithDomain:NSURLErrorDomain
                                              code:NSURLErrorCancelled
@@ -215,11 +213,19 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     if (self.task == nil) {
         return;
     }
+
+    // Keep the target: finish clears it, but the resume data must still be
+    // written and attributed to the download that produced it.
+    VLVSimulatorTarget *target = self.activeTarget;
     __weak typeof(self) weakSelf = self;
     [self.task cancelByProducingResumeData:^(NSData *_Nullable resumeData) {
         __strong typeof(weakSelf) self = weakSelf;
-        [self storeResumeData:resumeData forTarget:self.activeTarget];
-        VLVLog(@"Download: cancelled.");
+        if (self == nil) {
+            return;
+        }
+        [self storeResumeData:resumeData forTarget:target];
+        VLVLog(@"Download: cancelled%@.",
+               resumeData.length > 0 ? @" (resume data saved)" : @" (nothing to resume)");
         NSError *error = [NSError errorWithDomain:NSURLErrorDomain
                                              code:NSURLErrorCancelled
                                          userInfo:@{NSLocalizedDescriptionKey : @"Download cancelled."}];

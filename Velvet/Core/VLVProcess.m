@@ -1,5 +1,6 @@
 #import "VLVProcess.h"
 #import "VLVLog.h"
+#import "VLVPaths.h"
 #include <errno.h>
 #include <signal.h>
 #include <spawn.h>
@@ -47,6 +48,7 @@ static char **VLVChildEnvironmentWithOverrides(NSDictionary<NSString *, NSString
     size_t extra = overrides.count;
     char **merged = calloc(count + extra + 1, sizeof(char *));
     size_t kept = 0;
+    BOOL inheritedPath = NO;
     for (size_t index = 0; index < count; index++) {
         NSString *entry = [NSString stringWithUTF8String:base[index]] ?: @"";
         NSRange separator = [entry rangeOfString:@"="];
@@ -55,10 +57,26 @@ static char **VLVChildEnvironmentWithOverrides(NSDictionary<NSString *, NSString
         if (overrides[key] != nil) {
             continue;
         }
+        if ([key isEqualToString:@"PATH"] && entry.length > separator.location + 1) {
+            inheritedPath = YES;
+        }
         merged[kept++] = strdup(base[index]);
     }
+    BOOL hasPath = inheritedPath;
     for (NSString *key in overrides) {
         NSString *pair = [NSString stringWithFormat:@"%@=%@", key, overrides[key]];
+        merged[kept++] = strdup(pair.UTF8String);
+        if ([key isEqualToString:@"PATH"]) {
+            hasPath = YES;
+        }
+    }
+    if (!hasPath) {
+        // Apps launched from SpringBoard inherit a minimal environment. Helpers
+        // shell out (and launchd_sim resolves siblings by name), so guarantee a
+        // usable PATH instead of letting `sh` fail with "command not found".
+        NSString *path = [NSString stringWithFormat:@"%@:/usr/bin:/bin:/usr/sbin:/sbin",
+                                                    VLVJBPath(@"usr/bin")];
+        NSString *pair = [NSString stringWithFormat:@"PATH=%@", path];
         merged[kept++] = strdup(pair.UTF8String);
     }
     merged[kept] = NULL;
