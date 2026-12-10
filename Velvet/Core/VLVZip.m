@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, VLVZipErrorCode) {
     VLVZipErrorMalformed = 1,
     VLVZipErrorUnsupported = 2,
     VLVZipErrorIO = 3,
+    VLVZipErrorUnsafePath = 4,
 };
 
 static NSError *VLVZipError(VLVZipErrorCode code, NSString *message)
@@ -311,8 +312,16 @@ static uint64_t VLVReadU64(const uint8_t *bytes)
 
     NSString *relative = [self safeRelativePathForEntryName:entry.name];
     if (relative == nil) {
-        VLVLog(@"Zip: skipping unsafe path %@.", entry.name);
-        return YES;
+        // Payloads are never supposed to escape the destination: an archive
+        // that tries is tampered with, so refuse it instead of partly
+        // extracting it.
+        VLVLog(@"Zip: refusing unsafe path %@.", entry.name);
+        if (error) {
+            *error = VLVZipError(VLVZipErrorUnsafePath,
+                                 [NSString stringWithFormat:
+                                     @"The archive contains an unsafe path (%@).", entry.name]);
+        }
+        return NO;
     }
     if (relative.length == 0) {
         return YES;

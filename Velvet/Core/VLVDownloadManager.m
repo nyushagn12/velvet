@@ -76,6 +76,49 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                 [NSString stringWithFormat:@"%@.resume", target.identifier]];
 }
 
+- (NSString *)resumeMetadataPathForTarget:(VLVSimulatorTarget *)target
+{
+    return [VLVImagesDirectory() stringByAppendingPathComponent:
+                [NSString stringWithFormat:@"%@.resume.source", target.identifier]];
+}
+
+/// Resume data embeds the request it was produced from, including host and
+/// port. Persisted data can outlive the endpoint it points at (catalog update,
+/// different mirror), so only reuse it when the source URL still matches; a
+/// stale blob otherwise sends the transfer to a dead server.
+- (nullable NSData *)resumeDataForTarget:(VLVSimulatorTarget *)target
+{
+    NSString *path = [self resumeDataPathForTarget:target];
+    NSData *data = [NSData dataWithContentsOfFile:path];
+    if (data.length == 0) {
+        return nil;
+    }
+    NSString *recorded =
+        [NSString stringWithContentsOfFile:[self resumeMetadataPathForTarget:target]
+                                  encoding:NSUTF8StringEncoding
+                                     error:NULL];
+    NSString *current = target.sourceURL ?: @"";
+    if (recorded == nil || ![recorded isEqualToString:current]) {
+        VLVLog(@"Download: discarding resume data for a different source.");
+        VLVRemoveItem(path, NULL);
+        VLVRemoveItem([self resumeMetadataPathForTarget:target], NULL);
+        return nil;
+    }
+    return data;
+}
+
+- (void)storeResumeData:(nullable NSData *)data forTarget:(VLVSimulatorTarget *)target
+{
+    if (data.length == 0) {
+        return;
+    }
+    [data writeToFile:[self resumeDataPathForTarget:target] atomically:YES];
+    [(target.sourceURL ?: @"") writeToFile:[self resumeMetadataPathForTarget:target]
+                                atomically:YES
+                                  encoding:NSUTF8StringEncoding
+                                     error:NULL];
+}
+
 #pragma mark - Public
 
 - (BOOL)startDownloadForTarget:(VLVSimulatorTarget *)target
@@ -92,7 +135,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     NSString *source = target.sourceURL;
-#if TARGET_OS_SIMULATOR
+#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
     // Simulator builds fabricate a placeholder payload, so no source URL is
     // needed to exercise the flow.
     if (source.length == 0) {
@@ -124,15 +167,19 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
     VLVLog(@"Download: starting %@ from %@", target.name, url.host ?: source);
 
-#if TARGET_OS_SIMULATOR
+#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
     [self beginSimulatedDownloadForTarget:target];
 #else
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
     configuration.timeoutIntervalForResource = 12 * 60 * 60;
     configuration.timeoutIntervalForRequest = 60;
+    // Runtime payloads are multi-gigabyte and checksum-verified: never let a
+    // stale HTTP cache answer a download request.
+    configuration.requestCachePolicy = NSURLRequestReloadIgnoringCacheData;
+    configuration.URLCache = nil;
     self.session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:nil];
 
-    NSData *resumeData = [NSData dataWithContentsOfFile:[self resumeDataPathForTarget:target]];
+    NSData *resumeData = [self resumeDataForTarget:target];
     if (resumeData.length > 0) {
         VLVLog(@"Download: resuming previous attempt.");
         self.task = [self.session downloadTaskWithResumeData:resumeData];
@@ -146,7 +193,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
 - (void)cancel
 {
-#if TARGET_OS_SIMULATOR
+#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
     if (self.simulationTimer) {
         dispatch_source_cancel(self.simulationTimer);
         self.simulationTimer = nil;
@@ -165,9 +212,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     __weak typeof(self) weakSelf = self;
     [self.task cancelByProducingResumeData:^(NSData *_Nullable resumeData) {
         __strong typeof(weakSelf) self = weakSelf;
-        if (resumeData.length > 0 && self.activeTarget != nil) {
-            [resumeData writeToFile:[self resumeDataPathForTarget:self.activeTarget] atomically:YES];
-        }
+        [self storeResumeData:resumeData forTarget:self.activeTarget];
         VLVLog(@"Download: cancelled.");
         NSError *error = [NSError errorWithDomain:NSURLErrorDomain
                                              code:NSURLErrorCancelled
@@ -185,6 +230,12 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     self.activeTargetID = nil;
     self.activeTarget = nil;
     self.task = nil;
+
+    // Drop the finished session (and its connection pool) so a later download
+    // can never inherit a stale pooled connection or a late callback.
+    NSURLSession *session = self.session;
+    self.session = nil;
+    [session invalidateAndCancel];
 
     if (completion) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -242,6 +293,11 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
             totalBytesWritten:(int64_t)totalBytesWritten
     totalBytesExpectedToWrite:(int64_t)totalBytesExpectedToWrite
 {
+    // A previous session can still deliver callbacks after it was replaced;
+    // only the task that owns the current completion may report progress.
+    if (downloadTask != self.task) {
+        return;
+    }
     int64_t expected = totalBytesExpectedToWrite;
     if (expected <= 0 && self.activeTarget.expectedSize > 0) {
         expected = self.activeTarget.expectedSize;
@@ -260,6 +316,9 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                  downloadTask:(NSURLSessionDownloadTask *)downloadTask
     didFinishDownloadingToURL:(NSURL *)location
 {
+    if (downloadTask != self.task) {
+        return;
+    }
     VLVSimulatorTarget *target = self.activeTarget;
     if (target == nil) {
         return;
@@ -278,6 +337,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     VLVRemoveItem([self resumeDataPathForTarget:target], NULL);
+    VLVRemoveItem([self resumeMetadataPathForTarget:target], NULL);
 
     if (target.sha256.length > 0) {
         VLVLog(@"Download: verifying SHA-256…");
@@ -304,7 +364,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                     task:(NSURLSessionTask *)task
     didCompleteWithError:(nullable NSError *)error
 {
-    if (error == nil || self.completionHandler == nil) {
+    if (task != self.task || error == nil || self.completionHandler == nil) {
         return;
     }
 
@@ -313,9 +373,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     NSData *resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData];
-    if (resumeData.length > 0 && self.activeTarget != nil) {
-        [resumeData writeToFile:[self resumeDataPathForTarget:self.activeTarget] atomically:YES];
-    }
+    [self storeResumeData:resumeData forTarget:self.activeTarget];
 
     VLVLog(@"Download: failed (%@).", error.localizedDescription);
     [self finishWithPath:nil error:error];
@@ -323,7 +381,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
 #pragma mark - Simulator stub
 
-#if TARGET_OS_SIMULATOR
+#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
 
 - (void)beginSimulatedDownloadForTarget:(VLVSimulatorTarget *)target
 {

@@ -26,9 +26,9 @@
 		84F1D9409DEA15AB113B8679 /* VLVSettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8A2031F8FD3B27CEDF8BBE6A /* VLVSettingsViewController.m */; };
 		D67241118A888AFF750683DA /* VLVTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = FE22ED2D333BC110FCDE1715 /* VLVTheme.m */; };
 		62F34987BBDAFDA9DB0DCC5D /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = B55605F0A3ABA4804CE50762 /* main.m */; };
-		47A6888868B7F926757CA7EC /* catalog.json in Sources */ = {isa = PBXBuildFile; fileRef = 3898C07FA34CC9B45F58185E /* catalog.json */; };
-		A668FB8BB7C3AA67D884DEFC /* AppIcon60x60@2x.png in Sources */ = {isa = PBXBuildFile; fileRef = 43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */; };
-		3FF9C55A334F0C21CBEF99C4 /* AppIcon60x60@3x.png in Sources */ = {isa = PBXBuildFile; fileRef = 9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */; };
+		7FA57CEF6219C75347C9213A /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 3898C07FA34CC9B45F58185E /* catalog.json */; };
+		0957E8D3C1A3859B95D6DA89 /* AppIcon60x60@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */; };
+		3CCA334D65513F6A21423309 /* AppIcon60x60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = 9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */; };
 		12CCCBCF3289227CDA27127A /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9488543B07E795D92444E71 /* UIKit.framework */; };
 		80628A76EA18C69851E4D656 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F4EFFA7C5468F189D71FC288 /* Foundation.framework */; };
 		5E2345851A277FE9AA71DC0F /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 72CB0A2C68978ECD3172C4A9 /* CoreGraphics.framework */; };
@@ -76,10 +76,10 @@
 		7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSettingsViewController.h; sourceTree = "<group>"; };
 		50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVTheme.h; sourceTree = "<group>"; };
 		3898C07FA34CC9B45F58185E /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
-		43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "AppIcon60x60@2x.png"; sourceTree = "<group>"; };
-		9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "AppIcon60x60@3x.png"; sourceTree = "<group>"; };
-		12F1C9823B7D241C34392D7F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		B7BE090336509BB3EB8389C9 /* Velvet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Velvet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@2x.png"; sourceTree = "<group>"; };
+		9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@3x.png"; sourceTree = "<group>"; };
+		E17880A312A4AE0F1F118119 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DACE386CE903DDD36BA53810 /* Velvet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Velvet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		E9488543B07E795D92444E71 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		F4EFFA7C5468F189D71FC288 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		72CB0A2C68978ECD3172C4A9 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
@@ -87,7 +87,7 @@
 		5CDC73D9307FEE2C021BB17C /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 /* Begin PBXFrameworksBuildPhase section */
-		424153ED3CD079DB4DB459AF /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+		FCFEB3457ABF9014B4D9A36D /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
 			12CCCBCF3289227CDA27127A /* UIKit.framework in Frameworks */,
 			80628A76EA18C69851E4D656 /* Foundation.framework in Frameworks */,
 			5E2345851A277FE9AA71DC0F /* CoreGraphics.framework in Frameworks */,
@@ -96,23 +96,29 @@
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 /* Begin PBXGroup section */
-		518DA81DB9B99529C0C0AEBE = {isa = PBXGroup; children = (
-			BB5D8E872B7D45C0EFD70B64 /* Velvet */,
+		61F7F5026FE9F0FE0A83E9FB = {isa = PBXGroup; children = (
 			887A6F90336FF23D95C3914B /* Resources */,
-			2F3A6B1E78F896718625FF06 /* Products */,
+			732F0FAB050D6A50E9FC8599 /* Velvet */,
+			2FD4985AC466F9A90EC75BEE /* Products */,
 		); sourceTree = "<group>"; };
-		BB5D8E872B7D45C0EFD70B64 /* Velvet */ = {isa = PBXGroup; children = (
+		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
+			3898C07FA34CC9B45F58185E /* catalog.json */,
+			43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */,
+			9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */,
+			E17880A312A4AE0F1F118119 /* Info.plist */,
+		); path = Resources; sourceTree = "<group>"; };
+		732F0FAB050D6A50E9FC8599 /* Velvet */ = {isa = PBXGroup; children = (
 			B55605F0A3ABA4804CE50762 /* main.m */,
-			D1D0524B025E57AFFF263442 /* App */,
-			35D315DEBBF45F223B169A61 /* Core */,
-			1C22E2E5BDDBC63D373F4583 /* Engines */,
-			C71E237AED0167A15E00637D /* UI */,
+			DE594B341AB76077C2CD0746 /* App */,
+			D879917506C3BFB28269A89F /* Core */,
+			7D539A137554B145F8C8C907 /* Engines */,
+			3121D6E19CB7E129642C8334 /* UI */,
 		); path = Velvet; sourceTree = "<group>"; };
-		D1D0524B025E57AFFF263442 /* App */ = {isa = PBXGroup; children = (
+		DE594B341AB76077C2CD0746 /* App */ = {isa = PBXGroup; children = (
 			68F301ECD298F35EA655E481 /* VLVAppDelegate.m */,
 			9D10F3366168EF0D0F520045 /* VLVAppDelegate.h */,
 		); path = App; sourceTree = "<group>"; };
-		35D315DEBBF45F223B169A61 /* Core */ = {isa = PBXGroup; children = (
+		D879917506C3BFB28269A89F /* Core */ = {isa = PBXGroup; children = (
 			E1674FAA09A04306BF116166 /* VLVCatalog.m */,
 			2C475627D0D08FD03864A0B7 /* VLVDownloadManager.m */,
 			B969235E93E61FABD9CF7D00 /* VLVLog.m */,
@@ -130,7 +136,7 @@
 			43F31F61393B3D5F95436D87 /* VLVState.h */,
 			0DB937005488BD94D5B6C460 /* VLVZip.h */,
 		); path = Core; sourceTree = "<group>"; };
-		1C22E2E5BDDBC63D373F4583 /* Engines */ = {isa = PBXGroup; children = (
+		7D539A137554B145F8C8C907 /* Engines */ = {isa = PBXGroup; children = (
 			2A5B691FC8C475D736E55C5E /* VLVBooter.m */,
 			675FA7699BF6AB384485C591 /* VLVEngine.m */,
 			BC828A18B91A941BF566E198 /* VLVEngineLegacy.m */,
@@ -142,7 +148,7 @@
 			69C9B5325EC6BF93BCA548FC /* VLVEngineSol.h */,
 			834B874C0C7B59EDE21EA8DA /* VLVEngineSolarium.h */,
 		); path = Engines; sourceTree = "<group>"; };
-		C71E237AED0167A15E00637D /* UI */ = {isa = PBXGroup; children = (
+		3121D6E19CB7E129642C8334 /* UI */ = {isa = PBXGroup; children = (
 			CA07D4BDABA5DB368091EB7E /* VLVLogViewController.m */,
 			C0036860AD60575EB0583F3B /* VLVOptionRow.m */,
 			04D2C3ABD929E6289E517952 /* VLVRootViewController.m */,
@@ -154,46 +160,40 @@
 			7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */,
 			50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */,
 		); path = UI; sourceTree = "<group>"; };
-		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
-			3898C07FA34CC9B45F58185E /* catalog.json */,
-			43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */,
-			9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */,
-			12F1C9823B7D241C34392D7F /* Info.plist */,
-		); path = Resources; sourceTree = "<group>"; };
-		2F3A6B1E78F896718625FF06 /* Products */ = {isa = PBXGroup; children = (
-			B7BE090336509BB3EB8389C9 /* Velvet.app */,
+		2FD4985AC466F9A90EC75BEE /* Products */ = {isa = PBXGroup; children = (
+			DACE386CE903DDD36BA53810 /* Velvet.app */,
 		); name = Products; sourceTree = "<group>"; };
 /* End PBXGroup section */
 /* Begin PBXNativeTarget section */
-		42AEFBAE01D2DFD981F7DA7D /* Velvet */ = {isa = PBXNativeTarget; buildConfigurationList = 354589B28580510B6EC24620 /* Build configuration list for PBXNativeTarget "Velvet" */; buildPhases = (7A70D71C385290AF96BF1031 /* Sources */, 424153ED3CD079DB4DB459AF /* Frameworks */, 285BB1C1430063331E9F5DD0 /* Resources */); buildRules = (); dependencies = (); name = Velvet; productName = Velvet; productReference = B7BE090336509BB3EB8389C9 /* Velvet.app */; productType = "com.apple.product-type.application"; };
+		3B7B2FFF7A52F6E5BCD7A588 /* Velvet */ = {isa = PBXNativeTarget; buildConfigurationList = F5C342F766062682BDF0248A; buildPhases = (94283B0C6857D1E4C77DFD73 /* Sources */, FCFEB3457ABF9014B4D9A36D /* Frameworks */, 7CE3152AEBA21944D85C898E /* Resources */); buildRules = (); dependencies = (); name = Velvet; productName = Velvet; productReference = DACE386CE903DDD36BA53810; productType = "com.apple.product-type.application"; };
 /* End PBXNativeTarget section */
 /* Begin PBXProject section */
-		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {isa = PBXProject; attributes = {
+		8BF8A564260C5AD8293791C7 /* Project object */ = {isa = PBXProject; attributes = {
 			BuildIndependentTargetsInParallel = 1;
 			LastUpgradeCheck = 1600;
-			TargetAttributes = {42AEFBAE01D2DFD981F7DA7D = {CreatedOnToolsVersion = 16.0; }; };
+			TargetAttributes = {3B7B2FFF7A52F6E5BCD7A588 = {CreatedOnToolsVersion = 16.0; }; };
 		};
-			buildConfigurationList = 1F4E3D13C2320EDA50221924;
+			buildConfigurationList = DE39F8FBEDA0B3B04081D898;
 			compatibilityVersion = "Xcode 14.0";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (en, Base);
-			mainGroup = 518DA81DB9B99529C0C0AEBE;
-			productRefGroup = 2F3A6B1E78F896718625FF06;
+			mainGroup = 61F7F5026FE9F0FE0A83E9FB;
+			productRefGroup = 2FD4985AC466F9A90EC75BEE;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (42AEFBAE01D2DFD981F7DA7D /* Velvet */);
+			targets = (3B7B2FFF7A52F6E5BCD7A588 /* Velvet */);
 		};
 /* End PBXProject section */
 /* Begin PBXResourcesBuildPhase section */
-		285BB1C1430063331E9F5DD0 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
-			47A6888868B7F926757CA7EC /* catalog.json in Resources */,
-			A668FB8BB7C3AA67D884DEFC /* AppIcon60x60@2x.png in Resources */,
-			3FF9C55A334F0C21CBEF99C4 /* AppIcon60x60@3x.png in Resources */,
+		7CE3152AEBA21944D85C898E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+			7FA57CEF6219C75347C9213A /* catalog.json in Resources */,
+			0957E8D3C1A3859B95D6DA89 /* AppIcon60x60@2x.png in Resources */,
+			3CCA334D65513F6A21423309 /* AppIcon60x60@3x.png in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 /* Begin PBXSourcesBuildPhase section */
-		7A70D71C385290AF96BF1031 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+		94283B0C6857D1E4C77DFD73 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
 			5D6D0563F89E3E36E196D6FC /* VLVAppDelegate.m in Sources */,
 			BEB66A15AE123B4D327CDBAC /* VLVCatalog.m in Sources */,
 			68E23C16E1C475466655063C /* VLVDownloadManager.m in Sources */,
@@ -217,13 +217,12 @@
 		); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 /* Begin XCBuildConfiguration section */
-		92E165A9035A603BE73D2E62 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+		E66C7EC468116E30057714FF /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
@@ -234,10 +233,8 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
@@ -247,16 +244,14 @@
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				GCC_PREPROCESSOR_DEFINITIONS = ("DEBUG=1", "$(inherited)");
-				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
 			}; name = Debug; };
-		E1D3BBA94590957B0374D6E9 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+		FB3A330ADB3F519F578201F4 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				CLANG_WARN_BOOL_CONVERSION = YES;
-				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_EMPTY_BODY = YES;
 				CLANG_WARN_ENUM_CONVERSION = YES;
 				CLANG_WARN_INFINITE_RECURSION = YES;
@@ -267,20 +262,17 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
-				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
-				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				SDKROOT = iphoneos;
 				DEBUG_INFORMATION_FORMAT = dwarf-with-dsym;
 				ENABLE_NS_ASSERTIONS = NO;
-				MTL_ENABLE_DEBUG_INFO = NO;
 				VALIDATE_PRODUCT = YES;
 			}; name = Release; };
-		F22D2FFCC45240A8FF5EBE4A /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+		DF0FF33228316D731102E648 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -295,7 +287,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				TARGETED_DEVICE_FAMILY = 1;
 			}; name = Debug; };
-		FE4F802C632EAD717BA35062 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+		FEA3ADAF718F54CA33D9262C /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -312,9 +304,9 @@
 			}; name = Release; };
 /* End XCBuildConfiguration section */
 /* Begin XCConfigurationList section */
-		1F4E3D13C2320EDA50221924 /* Build configuration list for PBXProject "Velvet" */ = {isa = XCConfigurationList; buildConfigurations = (92E165A9035A603BE73D2E62 /* Debug */, E1D3BBA94590957B0374D6E9 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-		354589B28580510B6EC24620 /* Build configuration list for PBXNativeTarget "Velvet" */ = {isa = XCConfigurationList; buildConfigurations = (F22D2FFCC45240A8FF5EBE4A /* Debug */, FE4F802C632EAD717BA35062 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		DE39F8FBEDA0B3B04081D898 /* Build configuration list for PBXProject "Velvet" */ = {isa = XCConfigurationList; buildConfigurations = (E66C7EC468116E30057714FF /* Debug */, FB3A330ADB3F519F578201F4 /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F5C342F766062682BDF0248A /* Build configuration list for PBXNativeTarget "Velvet" */ = {isa = XCConfigurationList; buildConfigurations = (DF0FF33228316D731102E648 /* Debug */, FEA3ADAF718F54CA33D9262C /* Release */); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
-	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+	rootObject = 8BF8A564260C5AD8293791C7 /* Project object */;
 }

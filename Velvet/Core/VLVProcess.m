@@ -9,6 +9,33 @@
 extern char **environ;
 
 static NSString *const VLVProcessErrorDomain = @"com.hxrizxn.velvet.process";
+
+/// Child processes must not inherit dynamic-linker injections (debuggers, test
+/// harnesses, simulator instrumentation): a helper that does not match the host
+/// image refuses to load them and exits before doing any work.
+static char **VLVChildEnvironment(void)
+{
+    static char **environment;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        size_t count = 0;
+        while (environ[count] != NULL) {
+            count++;
+        }
+        char **filtered = calloc(count + 1, sizeof(char *));
+        size_t kept = 0;
+        for (size_t index = 0; index < count; index++) {
+            const char *entry = environ[index];
+            if (strncmp(entry, "DYLD_", 5) == 0) {
+                continue;
+            }
+            filtered[kept++] = strdup(entry);
+        }
+        filtered[kept] = NULL;
+        environment = filtered;
+    });
+    return environment;
+}
 static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 
 @interface VLVProcess ()
@@ -53,7 +80,8 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     argv[argvStrings.count] = NULL;
 
     pid_t child = 0;
-    int spawnResult = posix_spawn(&child, executable.fileSystemRepresentation, &actions, NULL, argv, environ);
+    int spawnResult = posix_spawn(&child, executable.fileSystemRepresentation, &actions, NULL, argv,
+                                  VLVChildEnvironment());
 
     for (NSUInteger i = 0; i < argvStrings.count; i++) {
         free(argv[i]);

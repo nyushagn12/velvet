@@ -1,0 +1,11 @@
+{
+  "streamSize": 8388608,
+  "streamSHA256": "c8a35dfd8e7aa3aa2385bab785134516d73ded2ceee853bb2c46de93484d113c",
+  "blobSize": 1048576,
+  "blobSHA256": "92ac717cd44b057c03021776e85fa84e5ddd709a805e14f462186db213798c63",
+  "librarySize": 184,
+  "librarySHA256": "5ebea2fc6cfb5439e4552cf3dd54c93b29c31e74fa6244151f153c766c866fa2",
+  "sampleSize": 5897,
+  "sampleSHA256": "12b9292a51edcb87eb18ac4f73a39ce7b317fb1f4e4a57386c985e555a22aeb7",
+  "evilSize": 559
+}

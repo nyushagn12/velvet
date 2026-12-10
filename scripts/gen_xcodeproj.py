@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
-"""Generate Velvet.xcodeproj (pbxproj + shared scheme) from the source tree.
+"""Generate the Xcode projects used for cloud simulator verification.
 
-Theos stays the packaging system for the .deb; this project exists so the same
-sources can be built for the iOS Simulator (Revyl) with xcodebuild.
+  Velvet.xcodeproj        the app itself (Theos still builds the .deb)
+  VelvetSelfTest.xcodeproj  pipeline harness: real Core + Engines sources,
+                             loopback HTTP, ZIP fixtures, engine prepare tests
 
-Usage: python3 scripts/gen_xcodeproj.py
+Theos remains the packaging system for the jailbreak build; these projects only
+exist so the same sources can be compiled for the iOS Simulator (Revyl).
+
+Usage:
+  python3 scripts/gen_xcodeproj.py            # both projects
+  python3 scripts/gen_xcodeproj.py --velvet
+  python3 scripts/gen_xcodeproj.py --selftest
 """
 
 from __future__ import annotations
 
 import hashlib
-import os
 import shutil
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_NAME = "Velvet"
-BUNDLE_ID = "com.hxrizxn.velvet"
 DEPLOYMENT_TARGET = "16.0"
 MARKETING_VERSION = "0.1.0"
-PROJECT_DIR = ROOT / f"{APP_NAME}.xcodeproj"
-
-SOURCE_ROOT = ROOT / "Velvet"
-RESOURCES_DIR = ROOT / "Resources"
-RESOURCE_FILES = ["catalog.json", "AppIcon60x60@2x.png", "AppIcon60x60@3x.png"]
 
 FRAMEWORKS = [
     "UIKit.framework",
@@ -33,7 +33,37 @@ FRAMEWORKS = [
     "UniformTypeIdentifiers.framework",
 ]
 
-GROUP_ORDER = ["App", "Core", "Engines", "UI"]
+CONFIGS = {
+    "velvet": {
+        "app_name": "Velvet",
+        "product": "Velvet",
+        "bundle_id": "com.hxrizxn.velvet",
+        "source_roots": ["Velvet"],
+        "resources": [
+            "Resources/catalog.json",
+            "Resources/AppIcon60x60@2x.png",
+            "Resources/AppIcon60x60@3x.png",
+        ],
+        "info_plist": "Resources/Info.plist",
+        "defines": [],
+        "frameworks": FRAMEWORKS,
+    },
+    "selftest": {
+        "app_name": "VelvetSelfTest",
+        "product": "VelvetSelfTest",
+        "bundle_id": "com.hxrizxn.velvet.selftest",
+        "source_roots": ["Velvet/Core", "Velvet/Engines", "SelfTest"],
+        "resources": [
+            "SelfTest/Resources/fixtures.json",
+            "SelfTest/Resources/sample.zip",
+            "SelfTest/Resources/evil.zip",
+            "SelfTest/Resources/stream.bin",
+        ],
+        "info_plist": "SelfTest/Resources/Info.plist",
+        "defines": ["VLV_REAL_TRANSPORT=1"],
+        "frameworks": FRAMEWORKS,
+    },
+}
 
 
 def uid(key: str) -> str:
@@ -52,10 +82,9 @@ def quote(value: str) -> str:
 
 def settings_block(settings: dict[str, object], indent: str = "\t\t\t\t") -> str:
     lines = []
-    for key in settings:
-        value = settings[key]
+    for key, value in settings.items():
         if isinstance(value, (list, tuple)):
-            rendered = "(" + ", ".join(quote(str(v)) for v in value) + ")"
+            rendered = "(" + ", ".join(quote(str(item)) for item in value) + ")"
         elif isinstance(value, bool):
             rendered = "YES" if value else "NO"
         else:
@@ -64,174 +93,170 @@ def settings_block(settings: dict[str, object], indent: str = "\t\t\t\t") -> str
     return "\n".join(lines)
 
 
-def collect_sources() -> list[Path]:
-    return sorted(p for p in SOURCE_ROOT.rglob("*.m"))
-
-
-def collect_headers() -> list[Path]:
-    return sorted(p for p in SOURCE_ROOT.rglob("*.h"))
-
-
-def main() -> None:
-    sources = collect_sources()
-    headers = collect_headers()
+def collect(config: dict) -> tuple[list[Path], list[Path], list[Path], Path]:
+    sources: list[Path] = []
+    headers: list[Path] = []
+    for root in config["source_roots"]:
+        base = ROOT / root
+        sources.extend(sorted(base.rglob("*.m")))
+        headers.extend(sorted(base.rglob("*.h")))
+    resources = [ROOT / item for item in config["resources"] if (ROOT / item).exists()]
+    info_plist = ROOT / config["info_plist"]
     if not sources:
-        raise SystemExit("No .m files found under Velvet/")
-
-    resources = [RESOURCES_DIR / name for name in RESOURCE_FILES if (RESOURCES_DIR / name).exists()]
-    info_plist = RESOURCES_DIR / "Info.plist"
+        raise SystemExit(f"No sources found for {config['app_name']}")
     if not info_plist.exists():
-        raise SystemExit("Resources/Info.plist is missing")
+        raise SystemExit(f"{config['info_plist']} is missing")
+    return sources, headers, resources, info_plist
+
+
+def file_type(path: Path) -> str:
+    suffix = path.suffix.lower()
+    return {
+        ".m": "sourcecode.c.objc",
+        ".h": "sourcecode.c.h",
+        ".plist": "text.plist.xml",
+        ".png": "image.png",
+        ".zip": "archive.zip",
+        ".bin": "file",
+        ".json": "text.json",
+    }.get(suffix, "file")
+
+
+def generate(key: str) -> None:
+    config = CONFIGS[key]
+    app_name = config["app_name"]
+    project_dir = ROOT / f"{app_name}.xcodeproj"
+    sources, headers, resources, info_plist = collect(config)
+
+    all_files = sources + headers + resources + [info_plist]
+    # De-duplicate while keeping order.
+    seen = set()
+    files: list[Path] = []
+    for path in all_files:
+        if path in seen:
+            continue
+        seen.add(path)
+        files.append(path)
+
+    file_refs = {str(path): uid(f"fileref:{path.relative_to(ROOT)}") for path in files}
+    build_files = {str(path): uid(f"buildfile:{path.relative_to(ROOT)}") for path in sources}
+    resource_build_files = {
+        str(path): uid(f"resource:{path.relative_to(ROOT)}") for path in resources
+    }
+
+    parents = {path.parent.relative_to(ROOT) for path in files}
+    # Include every ancestor so nested groups hang off a group that is itself
+    # attached to the main group (source roots can be more than one level deep).
+    dirs = set(parents)
+    for directory in parents:
+        parent = directory.parent
+        while parent != Path("."):
+            dirs.add(parent)
+            parent = parent.parent
+    dirs = sorted(dirs, key=lambda item: (len(item.parts), str(item)))
+    group_ids = {str(directory): uid(f"group:{directory}") for directory in dirs}
+    main_group = uid(f"group:main:{key}")
+    products_group = uid(f"group:products:{key}")
+    product_ref = uid(f"fileref:product:{key}")
+
+    framework_refs = {name: uid(f"framework:{name}") for name in config["frameworks"]}
+    framework_builds = {name: uid(f"framework-build:{name}") for name in config["frameworks"]}
+
+    target_id = uid(f"target:{key}")
+    project_id = uid(f"project:{key}")
+    sources_phase = uid(f"phase:sources:{key}")
+    frameworks_phase = uid(f"phase:frameworks:{key}")
+    resources_phase = uid(f"phase:resources:{key}")
+    project_config_list = uid(f"configlist:project:{key}")
+    target_config_list = uid(f"configlist:target:{key}")
+    project_debug = uid(f"config:project:debug:{key}")
+    project_release = uid(f"config:project:release:{key}")
+    target_debug = uid(f"config:target:debug:{key}")
+    target_release = uid(f"config:target:release:{key}")
 
     objects: list[str] = []
 
     def add(text: str) -> None:
         objects.append(text)
 
-    # Groups: root group, per-directory groups, Resources, Products.
-    dirs = sorted({p.parent.relative_to(SOURCE_ROOT) for p in sources + headers},
-                  key=lambda d: (len(d.parts), str(d)))
-
-    group_ids: dict[str, str] = {}
-    for directory in dirs:
-        rel = "" if str(directory) == "." else str(directory)
-        group_ids[rel] = uid(f"group:{rel}")
-    group_ids["__resources__"] = uid("group:Resources")
-    group_ids["__products__"] = uid("group:Products")
-    group_ids["__main__"] = uid("group:main")
-
-    file_refs: dict[str, str] = {}
-    build_files: dict[str, str] = {}
-
-    for path in sources + headers:
-        rel = str(path.relative_to(ROOT))
-        file_refs[rel] = uid(f"fileref:{rel}")
-    for path in resources:
-        rel = str(path.relative_to(ROOT))
-        file_refs[rel] = uid(f"fileref:{rel}")
-    file_refs["__info__"] = uid("fileref:Info.plist")
-    file_refs["__product__"] = uid("fileref:Velvet.app")
-
-    for path in sources:
-        rel = str(path.relative_to(ROOT))
-        build_files[rel] = uid(f"buildfile:{rel}")
-    for path in resources:
-        rel = str(path.relative_to(ROOT))
-        build_files[rel] = uid(f"buildfile:{rel}")
-
-    framework_refs = {}
-    framework_builds = {}
-    for framework in FRAMEWORKS:
-        framework_refs[framework] = uid(f"framework:{framework}")
-        framework_builds[framework] = uid(f"framework-build:{framework}")
-
-    target_id = uid("target")
-    project_id = uid("project")
-    sources_phase = uid("phase:sources")
-    frameworks_phase = uid("phase:frameworks")
-    resources_phase = uid("phase:resources")
-    project_config_list = uid("configlist:project")
-    target_config_list = uid("configlist:target")
-    project_debug = uid("config:project:debug")
-    project_release = uid("config:project:release")
-    target_debug = uid("config:target:debug")
-    target_release = uid("config:target:release")
+    def rel(path: Path) -> str:
+        return str(path.relative_to(ROOT))
 
     # PBXBuildFile
     add("/* Begin PBXBuildFile section */")
-    for rel, identifier in build_files.items():
-        name = Path(rel).name
-        add(f"\t\t{identifier} /* {name} in Sources */ = {{isa = PBXBuildFile; "
-            f"fileRef = {file_refs[rel]} /* {name} */; }};")
-    for framework, identifier in framework_builds.items():
-        add(f"\t\t{identifier} /* {framework} in Frameworks */ = {{isa = PBXBuildFile; "
-            f"fileRef = {framework_refs[framework]} /* {framework} */; }};")
+    for path in sources:
+        add(f"\t\t{build_files[str(path)]} /* {path.name} in Sources */ = {{isa = PBXBuildFile; "
+            f"fileRef = {file_refs[str(path)]} /* {path.name} */; }};")
+    for path in resources:
+        add(f"\t\t{resource_build_files[str(path)]} /* {path.name} in Resources */ = "
+            f"{{isa = PBXBuildFile; fileRef = {file_refs[str(path)]} /* {path.name} */; }};")
+    for name, identifier in framework_builds.items():
+        add(f"\t\t{identifier} /* {name} in Frameworks */ = {{isa = PBXBuildFile; "
+            f"fileRef = {framework_refs[name]} /* {name} */; }};")
     add("/* End PBXBuildFile section */")
 
     # PBXFileReference
     add("/* Begin PBXFileReference section */")
-    for path in sources + headers + resources:
-        rel = str(path.relative_to(ROOT))
-        name = path.name
-        add(f"\t\t{file_refs[rel]} /* {name} */ = {{isa = PBXFileReference; "
-            f"lastKnownFileType = {'sourcecode.c.objc' if path.suffix == '.m' else ('sourcecode.c.h' if path.suffix == '.h' else 'text.json')}; "
-            f"path = {quote(name)}; sourceTree = \"<group>\"; }};")
-    add(f"\t\t{file_refs['__info__']} /* Info.plist */ = {{isa = PBXFileReference; "
-        f"lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = \"<group>\"; }};")
-    add(f"\t\t{file_refs['__product__']} /* Velvet.app */ = {{isa = PBXFileReference; "
-        f"explicitFileType = wrapper.application; includeInIndex = 0; path = Velvet.app; "
-        f"sourceTree = BUILT_PRODUCTS_DIR; }};")
-    for framework, identifier in framework_refs.items():
-        add(f"\t\t{identifier} /* {framework} */ = {{isa = PBXFileReference; "
-            f"lastKnownFileType = wrapper.framework; name = {framework}; "
-            f"path = System/Library/Frameworks/{framework}; sourceTree = SDKROOT; }};")
+    for path in files:
+        add(f"\t\t{file_refs[str(path)]} /* {path.name} */ = {{isa = PBXFileReference; "
+            f"lastKnownFileType = {file_type(path)}; path = {quote(path.name)}; "
+            f"sourceTree = \"<group>\"; }};")
+    add(f"\t\t{product_ref} /* {config['product']}.app */ = {{isa = PBXFileReference; "
+        f"explicitFileType = wrapper.application; includeInIndex = 0; "
+        f"path = {config['product']}.app; sourceTree = BUILT_PRODUCTS_DIR; }};")
+    for name, identifier in framework_refs.items():
+        add(f"\t\t{identifier} /* {name} */ = {{isa = PBXFileReference; "
+            f"lastKnownFileType = wrapper.framework; name = {name}; "
+            f"path = System/Library/Frameworks/{name}; sourceTree = SDKROOT; }};")
     add("/* End PBXFileReference section */")
 
     # PBXFrameworksBuildPhase
     add("/* Begin PBXFrameworksBuildPhase section */")
     add(f"\t\t{frameworks_phase} /* Frameworks */ = {{isa = PBXFrameworksBuildPhase; "
         f"buildActionMask = 2147483647; files = (")
-    for framework, identifier in framework_builds.items():
-        add(f"\t\t\t{identifier} /* {framework} in Frameworks */,")
+    for name, identifier in framework_builds.items():
+        add(f"\t\t\t{identifier} /* {name} in Frameworks */,")
     add("\t\t); runOnlyForDeploymentPostprocessing = 0; };")
     add("/* End PBXFrameworksBuildPhase section */")
 
     # PBXGroup
     add("/* Begin PBXGroup section */")
-    # main group
-    add(f"\t\t{group_ids['__main__']} = {{isa = PBXGroup; children = (")
-    add(f"\t\t\t{group_ids['']} /* Velvet */,")
-    add(f"\t\t\t{group_ids['__resources__']} /* Resources */,")
-    add(f"\t\t\t{group_ids['__products__']} /* Products */,")
+    add(f"\t\t{main_group} = {{isa = PBXGroup; children = (")
+    top_level = [directory for directory in dirs if len(directory.parts) == 1]
+    for directory in top_level:
+        add(f"\t\t\t{group_ids[str(directory)]} /* {directory.name} */,")
+    add(f"\t\t\t{products_group} /* Products */,")
     add("\t\t); sourceTree = \"<group>\"; };")
 
-    # Source groups (bottom-up so children exist in text order is irrelevant)
     for directory in dirs:
-        rel = "" if str(directory) == "." else str(directory)
-        group_name = APP_NAME if rel == "" else Path(rel).name
-        children: list[tuple[str, Path]] = []
-        for path in sources + headers:
-            if path.parent.relative_to(SOURCE_ROOT) == directory:
-                children.append(("file", path))
-        for child_dir in dirs:
-            if str(child_dir) == ".":
-                continue
-            if child_dir != directory and child_dir.parent == directory:
-                children.append(("dir", child_dir))
-        add(f"\t\t{group_ids[rel]} /* {group_name} */ = {{isa = PBXGroup; children = (")
-        for kind, child in children:
-            if kind == "file":
-                add(f"\t\t\t{file_refs[str(child.relative_to(ROOT))]} /* {child.name} */,")
-            else:
-                child_rel = str(child)
-                add(f"\t\t\t{group_ids[child_rel]} /* {Path(child_rel).name} */,")
-        add(f"\t\t); path = {quote(group_name) if rel else quote(APP_NAME)}; "
-            f"sourceTree = \"<group>\"; }};")
+        children: list[str] = []
+        for path in files:
+            if path.parent.relative_to(ROOT) == directory:
+                children.append(f"\t\t\t{file_refs[str(path)]} /* {path.name} */,")
+        for child in dirs:
+            if len(child.parts) == len(directory.parts) + 1 and child.parent == directory:
+                children.append(f"\t\t\t{group_ids[str(child)]} /* {child.name} */,")
+        add(f"\t\t{group_ids[str(directory)]} /* {directory.name} */ = {{isa = PBXGroup; "
+            f"children = (")
+        objects.extend(children)
+        add(f"\t\t); path = {quote(directory.name)}; sourceTree = \"<group>\"; }};")
 
-    # Resources group
-    add(f"\t\t{group_ids['__resources__']} /* Resources */ = {{isa = PBXGroup; children = (")
-    for path in resources:
-        add(f"\t\t\t{file_refs[str(path.relative_to(ROOT))]} /* {path.name} */,")
-    add(f"\t\t\t{file_refs['__info__']} /* Info.plist */,")
-    add("\t\t); path = Resources; sourceTree = \"<group>\"; };")
-
-    # Products group
-    add(f"\t\t{group_ids['__products__']} /* Products */ = {{isa = PBXGroup; children = (")
-    add(f"\t\t\t{file_refs['__product__']} /* Velvet.app */,")
+    add(f"\t\t{products_group} /* Products */ = {{isa = PBXGroup; children = (")
+    add(f"\t\t\t{product_ref} /* {config['product']}.app */,")
     add("\t\t); name = Products; sourceTree = \"<group>\"; };")
     add("/* End PBXGroup section */")
 
-    # Native target
+    # PBXNativeTarget
     add("/* Begin PBXNativeTarget section */")
-    add(f"\t\t{target_id} /* Velvet */ = {{isa = PBXNativeTarget; "
-        f"buildConfigurationList = {target_config_list} /* Build configuration list for PBXNativeTarget \"Velvet\" */; "
+    add(f"\t\t{target_id} /* {app_name} */ = {{isa = PBXNativeTarget; "
+        f"buildConfigurationList = {target_config_list}; "
         f"buildPhases = ({sources_phase} /* Sources */, {frameworks_phase} /* Frameworks */, "
         f"{resources_phase} /* Resources */); buildRules = (); dependencies = (); "
-        f"name = Velvet; productName = Velvet; productReference = {file_refs['__product__']} /* Velvet.app */; "
+        f"name = {app_name}; productName = {app_name}; productReference = {product_ref}; "
         f"productType = \"com.apple.product-type.application\"; }};")
     add("/* End PBXNativeTarget section */")
 
-    # Project
+    # PBXProject
     add("/* Begin PBXProject section */")
     add(f"\t\t{project_id} /* Project object */ = {{isa = PBXProject; attributes = {{")
     add("\t\t\tBuildIndependentTargetsInParallel = 1;")
@@ -243,11 +268,11 @@ def main() -> None:
     add("\t\t\tdevelopmentRegion = en;")
     add("\t\t\thasScannedForEncodings = 0;")
     add("\t\t\tknownRegions = (en, Base);")
-    add(f"\t\t\tmainGroup = {group_ids['__main__']};")
-    add(f"\t\t\tproductRefGroup = {group_ids['__products__']};")
+    add(f"\t\t\tmainGroup = {main_group};")
+    add(f"\t\t\tproductRefGroup = {products_group};")
     add("\t\t\tprojectDirPath = \"\";")
     add("\t\t\tprojectRoot = \"\";")
-    add(f"\t\t\ttargets = ({target_id} /* Velvet */);")
+    add(f"\t\t\ttargets = ({target_id} /* {app_name} */);")
     add("\t\t};")
     add("/* End PBXProject section */")
 
@@ -256,8 +281,7 @@ def main() -> None:
     add(f"\t\t{resources_phase} /* Resources */ = {{isa = PBXResourcesBuildPhase; "
         f"buildActionMask = 2147483647; files = (")
     for path in resources:
-        rel = str(path.relative_to(ROOT))
-        add(f"\t\t\t{build_files[rel]} /* {path.name} in Resources */,")
+        add(f"\t\t\t{resource_build_files[str(path)]} /* {path.name} in Resources */,")
     add("\t\t); runOnlyForDeploymentPostprocessing = 0; };")
     add("/* End PBXResourcesBuildPhase section */")
 
@@ -266,19 +290,16 @@ def main() -> None:
     add(f"\t\t{sources_phase} /* Sources */ = {{isa = PBXSourcesBuildPhase; "
         f"buildActionMask = 2147483647; files = (")
     for path in sources:
-        rel = str(path.relative_to(ROOT))
-        add(f"\t\t\t{build_files[rel]} /* {path.name} in Sources */,")
+        add(f"\t\t\t{build_files[str(path)]} /* {path.name} in Sources */,")
     add("\t\t); runOnlyForDeploymentPostprocessing = 0; };")
     add("/* End PBXSourcesBuildPhase section */")
 
-    # Build configurations
     project_common = {
         "ALWAYS_SEARCH_USER_PATHS": "NO",
         "CLANG_ANALYZER_NONNULL": "YES",
         "CLANG_ENABLE_MODULES": "YES",
         "CLANG_ENABLE_OBJC_ARC": "YES",
         "CLANG_WARN_BOOL_CONVERSION": "YES",
-        "CLANG_WARN_DOCUMENTATION_COMMENTS": "YES",
         "CLANG_WARN_EMPTY_BODY": "YES",
         "CLANG_WARN_ENUM_CONVERSION": "YES",
         "CLANG_WARN_INFINITE_RECURSION": "YES",
@@ -289,10 +310,8 @@ def main() -> None:
         "ENABLE_STRICT_OBJC_MSGSEND": "YES",
         "GCC_C_LANGUAGE_STANDARD": "gnu17",
         "GCC_NO_COMMON_BLOCKS": "YES",
-        "GCC_WARN_64_TO_32_BIT_CONVERSION": "YES",
         "GCC_WARN_ABOUT_RETURN_TYPE": "YES",
         "GCC_WARN_UNDECLARED_SELECTOR": "YES",
-        "GCC_WARN_UNINITIALIZED_AUTOS": "YES",
         "GCC_WARN_UNUSED_FUNCTION": "YES",
         "GCC_WARN_UNUSED_VARIABLE": "YES",
         "IPHONEOS_DEPLOYMENT_TARGET": DEPLOYMENT_TARGET,
@@ -305,14 +324,12 @@ def main() -> None:
         "GCC_DYNAMIC_NO_PIC": "NO",
         "GCC_OPTIMIZATION_LEVEL": "0",
         "GCC_PREPROCESSOR_DEFINITIONS": ["DEBUG=1", "$(inherited)"],
-        "MTL_ENABLE_DEBUG_INFO": "INCLUDE_SOURCE",
         "ONLY_ACTIVE_ARCH": "YES",
     })
     project_release_settings = dict(project_common)
     project_release_settings.update({
         "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
         "ENABLE_NS_ASSERTIONS": "NO",
-        "MTL_ENABLE_DEBUG_INFO": "NO",
         "VALIDATE_PRODUCT": "YES",
     })
 
@@ -320,25 +337,25 @@ def main() -> None:
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "GENERATE_INFOPLIST_FILE": "NO",
-        "INFOPLIST_FILE": "Resources/Info.plist",
+        "INFOPLIST_FILE": rel(info_plist),
         "IPHONEOS_DEPLOYMENT_TARGET": DEPLOYMENT_TARGET,
         "LD_RUNPATH_SEARCH_PATHS": ["$(inherited)", "@executable_path/Frameworks"],
         "MARKETING_VERSION": MARKETING_VERSION,
         "OTHER_LDFLAGS": ["-lz"],
-        "PRODUCT_BUNDLE_IDENTIFIER": BUNDLE_ID,
+        "PRODUCT_BUNDLE_IDENTIFIER": config["bundle_id"],
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator",
         "SUPPORTS_MACCATALYST": "NO",
         "TARGETED_DEVICE_FAMILY": "1",
     }
+    if config["defines"]:
+        target_common["GCC_PREPROCESSOR_DEFINITIONS"] = config["defines"] + ["$(inherited)"]
 
     add("/* Begin XCBuildConfiguration section */")
-    add(f"\t\t{project_debug} /* Debug */ = {{isa = XCBuildConfiguration; "
-        f"buildSettings = {{")
+    add(f"\t\t{project_debug} /* Debug */ = {{isa = XCBuildConfiguration; buildSettings = {{")
     add(settings_block(project_debug_settings))
     add("\t\t\t}; name = Debug; };")
-    add(f"\t\t{project_release} /* Release */ = {{isa = XCBuildConfiguration; "
-        f"buildSettings = {{")
+    add(f"\t\t{project_release} /* Release */ = {{isa = XCBuildConfiguration; buildSettings = {{")
     add(settings_block(project_release_settings))
     add("\t\t\t}; name = Release; };")
     add(f"\t\t{target_debug} /* Debug */ = {{isa = XCBuildConfiguration; buildSettings = {{")
@@ -349,13 +366,12 @@ def main() -> None:
     add("\t\t\t}; name = Release; };")
     add("/* End XCBuildConfiguration section */")
 
-    # Configuration lists
     add("/* Begin XCConfigurationList section */")
-    add(f"\t\t{project_config_list} /* Build configuration list for PBXProject \"Velvet\" */ = "
+    add(f"\t\t{project_config_list} /* Build configuration list for PBXProject \"{app_name}\" */ = "
         f"{{isa = XCConfigurationList; buildConfigurations = ("
         f"{project_debug} /* Debug */, {project_release} /* Release */); "
         f"defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; }};")
-    add(f"\t\t{target_config_list} /* Build configuration list for PBXNativeTarget \"Velvet\" */ = "
+    add(f"\t\t{target_config_list} /* Build configuration list for PBXNativeTarget \"{app_name}\" */ = "
         f"{{isa = XCConfigurationList; buildConfigurations = ("
         f"{target_debug} /* Debug */, {target_release} /* Release */); "
         f"defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; }};")
@@ -366,17 +382,17 @@ def main() -> None:
     pbxproj += "\n".join(objects)
     pbxproj += f"\n\t}};\n\trootObject = {project_id} /* Project object */;\n}}\n"
 
-    if PROJECT_DIR.exists():
-        shutil.rmtree(PROJECT_DIR)
-    (PROJECT_DIR / "xcshareddata" / "xcschemes").mkdir(parents=True)
-    (PROJECT_DIR / "project.pbxproj").write_text(pbxproj, encoding="utf-8")
+    if project_dir.exists():
+        shutil.rmtree(project_dir)
+    (project_dir / "xcshareddata" / "xcschemes").mkdir(parents=True)
+    (project_dir / "project.pbxproj").write_text(pbxproj, encoding="utf-8")
 
     scheme = f"""<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1600" version="1.7">
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
       <BuildActionEntries>
          <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="Velvet.app" BlueprintName="Velvet" ReferencedContainer="container:Velvet.xcodeproj"/>
+            <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="{config['product']}.app" BlueprintName="{app_name}" ReferencedContainer="container:{app_name}.xcodeproj"/>
          </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
@@ -386,22 +402,22 @@ def main() -> None:
    </TestAction>
    <LaunchAction buildConfiguration="Debug" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0" useCustomWorkingDirectory="NO" ignoresPersistentStateOnLaunch="NO" debugDocumentVersioning="YES" debugServiceExtension="internal" allowLocationSimulation="YES">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="Velvet.app" BlueprintName="Velvet" ReferencedContainer="container:Velvet.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="{config['product']}.app" BlueprintName="{app_name}" ReferencedContainer="container:{app_name}.xcodeproj"/>
       </BuildableProductRunnable>
    </LaunchAction>
    <ProfileAction buildConfiguration="Release" shouldUseLaunchSchemeArgsEnv="YES" savedToolIdentifier="" useCustomWorkingDirectory="NO" debugDocumentVersioning="YES">
       <BuildableProductRunnable runnableDebuggingMode="0">
-         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="Velvet.app" BlueprintName="Velvet" ReferencedContainer="container:Velvet.xcodeproj"/>
+         <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="{target_id}" BuildableName="{config['product']}.app" BlueprintName="{app_name}" ReferencedContainer="container:{app_name}.xcodeproj"/>
       </BuildableProductRunnable>
    </ProfileAction>
    <AnalyzeAction buildConfiguration="Debug"/>
    <ArchiveAction buildConfiguration="Release" revealArchiveInOrganizer="YES"/>
 </Scheme>
 """
-    scheme_path = PROJECT_DIR / "xcshareddata" / "xcschemes" / "Velvet.xcscheme"
-    scheme_path.write_text(scheme, encoding="utf-8")
+    (project_dir / "xcshareddata" / "xcschemes" / f"{app_name}.xcscheme").write_text(
+        scheme, encoding="utf-8")
 
-    workspace = PROJECT_DIR / "project.xcworkspace"
+    workspace = project_dir / "project.xcworkspace"
     workspace.mkdir()
     (workspace / "contents.xcworkspacedata").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
@@ -412,9 +428,17 @@ def main() -> None:
         encoding="utf-8",
     )
 
-    print(f"Generated {PROJECT_DIR.relative_to(ROOT)}")
-    print(f"  sources: {len(sources)}  headers: {len(headers)}  resources: {len(resources)}")
+    print(f"Generated {project_dir.name}: {len(sources)} sources, {len(headers)} headers, "
+          f"{len(resources)} resources")
+
+
+def main(argv: list[str]) -> None:
+    wanted = [key for key in CONFIGS if f"--{key}" in argv]
+    if not wanted:
+        wanted = list(CONFIGS)
+    for key in wanted:
+        generate(key)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])
