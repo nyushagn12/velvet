@@ -135,13 +135,18 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     NSString *source = target.sourceURL;
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
-    // Simulator builds fabricate a placeholder payload, so no source URL is
-    // needed to exercise the flow.
+    BOOL placeholder = [source hasPrefix:@"simulator://"];
+
+#if TARGET_OS_SIMULATOR
+    // The simulator build fabricates a placeholder payload when the catalog
+    // has no source (the shipped catalog leaves the URLs empty), so the whole
+    // flow stays testable without a jailbreak or a real runtime image.
     if (source.length == 0) {
         source = @"simulator://placeholder";
+        placeholder = YES;
     }
 #endif
+
     if (source.length == 0) {
         NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
                                              code:VLVDownloadErrorNoSource
@@ -152,7 +157,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
 
     NSURL *url = [NSURL URLWithString:source];
-    if (url == nil) {
+    if (url == nil && !placeholder) {
         NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
                                              code:VLVDownloadErrorNoSource
                                          userInfo:@{NSLocalizedDescriptionKey : @"The download URL is invalid."}];
@@ -167,9 +172,11 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
     VLVLog(@"Download: starting %@ from %@", target.name, url.host ?: source);
 
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
-    [self beginSimulatedDownloadForTarget:target];
-#else
+    if (placeholder) {
+        [self beginSimulatedDownloadForTarget:target];
+        return YES;
+    }
+
     NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
     configuration.timeoutIntervalForResource = 12 * 60 * 60;
     configuration.timeoutIntervalForRequest = 60;
@@ -187,13 +194,11 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
         self.task = [self.session downloadTaskWithURL:url];
     }
     [self.task resume];
-#endif
     return YES;
 }
 
 - (void)cancel
 {
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
     if (self.simulationTimer) {
         dispatch_source_cancel(self.simulationTimer);
         self.simulationTimer = nil;
@@ -204,8 +209,9 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                                              code:NSURLErrorCancelled
                                          userInfo:@{NSLocalizedDescriptionKey : @"Download cancelled."}];
         [self finishWithPath:nil error:error];
+        return;
     }
-#else
+
     if (self.task == nil) {
         return;
     }
@@ -219,7 +225,6 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                                          userInfo:@{NSLocalizedDescriptionKey : @"Download cancelled."}];
         [self finishWithPath:nil error:error];
     }];
-#endif
 }
 
 - (void)finishWithPath:(nullable NSString *)path error:(nullable NSError *)error
@@ -379,9 +384,8 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     [self finishWithPath:nil error:error];
 }
 
-#pragma mark - Simulator stub
+#pragma mark - Simulator placeholder
 
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
 
 - (void)beginSimulatedDownloadForTarget:(VLVSimulatorTarget *)target
 {
@@ -472,7 +476,5 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     }
     return runtime;
 }
-
-#endif
 
 @end

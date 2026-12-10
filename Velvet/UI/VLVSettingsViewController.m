@@ -6,6 +6,7 @@
 #import "VLVPaths.h"
 #import "VLVState.h"
 #import "VLVTheme.h"
+#import "STResultsViewController.h"
 
 typedef NS_ENUM(NSInteger, VLVSettingsSection) {
     VLVSettingsSectionDownloads = 0,
@@ -85,7 +86,7 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
         case VLVSettingsSectionRuntimes:
             return MAX((NSInteger)self.setups.count, 1);
         case VLVSettingsSectionLogs:
-            return 2;
+            return 3;
         case VLVSettingsSectionAbout:
             return 3;
         default:
@@ -171,14 +172,19 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
             return cell;
         }
         case VLVSettingsSectionLogs: {
-            cell.textLabel.text = indexPath.row == 0 ? @"View Log" : @"Clear Log";
-            cell.detailTextLabel.text = indexPath.row == 0
-                ? @"Engine output and setup steps."
-                : @"Removes the on-device log file.";
             cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-            cell.accessoryType = indexPath.row == 0 ? UITableViewCellAccessoryDisclosureIndicator
-                                                    : UITableViewCellAccessoryNone;
-            if (indexPath.row == 1) {
+            cell.accessoryType = UITableViewCellAccessoryNone;
+            if (indexPath.row == 0) {
+                cell.textLabel.text = @"View Log";
+                cell.detailTextLabel.text = @"Engine output and setup steps.";
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            } else if (indexPath.row == 1) {
+                cell.textLabel.text = @"Run Self-Test";
+                cell.detailTextLabel.text = @"Download, extract, prepare and boot checks.";
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            } else {
+                cell.textLabel.text = @"Clear Log";
+                cell.detailTextLabel.text = @"Removes the on-device log file.";
                 cell.textLabel.textColor = [VLVTheme danger];
             }
             return cell;
@@ -223,6 +229,9 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
         if (indexPath.row == 0) {
             VLVLogViewController *log = [[VLVLogViewController alloc] init];
             [self.navigationController pushViewController:log animated:YES];
+        } else if (indexPath.row == 1) {
+            STResultsViewController *tests = [[STResultsViewController alloc] init];
+            [self.navigationController pushViewController:tests animated:YES];
         } else {
             [self confirmClearLog];
         }

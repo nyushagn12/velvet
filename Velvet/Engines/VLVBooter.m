@@ -8,7 +8,7 @@ NSString *const VLVBooterErrorDomain = @"com.hxrizxn.velvet.booter";
 
 static VLVProcess *gProcess;
 
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
 static BOOL gSimulatorBooting = NO;
 static NSUInteger gSimulatorToken = 0;
 #endif
@@ -17,7 +17,7 @@ static NSUInteger gSimulatorToken = 0;
 
 + (BOOL)isAvailable
 {
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
     return YES; // Stubbed: the UI flow must remain testable without a jailbreak.
 #else
     return VLVFindBooterTool() != nil;
@@ -26,7 +26,7 @@ static NSUInteger gSimulatorToken = 0;
 
 + (nullable NSString *)toolPath
 {
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
     return @"simulator-stub";
 #else
     return VLVFindBooterTool();
@@ -35,7 +35,7 @@ static NSUInteger gSimulatorToken = 0;
 
 + (BOOL)isBooting
 {
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
     return gSimulatorBooting;
 #else
     return gProcess.isRunning;
@@ -59,7 +59,7 @@ static NSUInteger gSimulatorToken = 0;
 
     VLVLog(@"Booter: %@ %@", engineID, [argv componentsJoinedByString:@" "]);
 
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
     gSimulatorBooting = YES;
     gSimulatorToken++;
     NSUInteger token = gSimulatorToken;
@@ -129,7 +129,7 @@ static NSUInteger gSimulatorToken = 0;
 
 + (void)stop
 {
-#if TARGET_OS_SIMULATOR && !VLV_REAL_TRANSPORT
+#if TARGET_OS_SIMULATOR
     if (gSimulatorBooting) {
         gSimulatorToken++;
         gSimulatorBooting = NO;

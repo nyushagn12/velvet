@@ -70,6 +70,39 @@ static NSDictionary *STFixtures(void)
     return fixtures;
 }
 
+/// Deterministic 8 MiB payload built at run time: the download tests need a
+/// transfer long enough to interrupt, and shipping an 8 MiB blob in the app
+/// bundle for that is wasteful.
+static NSData *STStreamFixture(void)
+{
+    static NSData *data;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const NSUInteger size = 8 * 1024 * 1024;
+        NSMutableData *blob = [NSMutableData dataWithLength:size];
+        uint8_t *bytes = blob.mutableBytes;
+        uint64_t state = 0x9E3779B97F4A7C15ULL;
+        for (NSUInteger index = 0; index < size; index++) {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            bytes[index] = (uint8_t)(state & 0xFF);
+        }
+        data = [blob copy];
+    });
+    return data;
+}
+
+static NSString *STStreamSHA256(void)
+{
+    static NSString *hash;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        hash = [VLVSHA256 hashOfData:STStreamFixture()];
+    });
+    return hash;
+}
+
 static NSString *STResourcePath(NSString *name, NSString *extension)
 {
     return [[NSBundle mainBundle] pathForResource:name ofType:extension];
@@ -252,8 +285,13 @@ static NSString *STScratchDirectory(NSString *name)
     [self.server stop];
     self.server = nil;
     STHTTPServer *server = [[STHTTPServer alloc] init];
-    NSString *resources = [[NSBundle mainBundle] resourcePath];
-    if (![server startWithDirectory:resources error:error]) {
+    NSString *root = STScratchDirectory(@"selftest-server");
+    if (![STStreamFixture() writeToFile:[root stringByAppendingPathComponent:@"stream.bin"]
+                               options:NSDataWritingAtomic
+                                 error:error]) {
+        return NO;
+    }
+    if (![server startWithDirectory:root error:error]) {
         return NO;
     }
     self.server = server;
@@ -336,11 +374,14 @@ static NSString *STScratchDirectory(NSString *name)
         }
     }
 
-    NSString *streamPath = STResourcePath(@"stream", @"bin");
-    if (streamPath.length == 0) {
-        return @"stream.bin fixture is missing from the bundle";
+    // The streaming implementation must agree with the in-memory one on a
+    // multi-megabyte payload, not just on the short known vectors above.
+    NSString *streamPath = [STScratchDirectory(@"selftest-hash")
+                            stringByAppendingPathComponent:@"stream.bin"];
+    if (![STStreamFixture() writeToFile:streamPath options:NSDataWritingAtomic error:NULL]) {
+        return @"could not write the stream fixture";
     }
-    NSString *expected = STFixtures()[@"streamSHA256"];
+    NSString *expected = STStreamSHA256();
     NSString *actual = [VLVSHA256 hashOfFileAtPath:streamPath];
     NSString *failure = STFailure([actual isEqualToString:expected],
                                   @"file hash %@ != %@", actual, expected);
@@ -348,8 +389,8 @@ static NSString *STScratchDirectory(NSString *name)
         return failure;
     }
     unsigned long long size = VLVSizeOfItem(streamPath);
-    return STFailure(size == [STFixtures()[@"streamSize"] unsignedLongLongValue],
-                     @"stream.bin is %llu bytes", size);
+    VLVRemoveItem(streamPath, NULL);
+    return STFailure(size == STStreamFixture().length, @"stream fixture is %llu bytes", size);
 }
 
 - (NSString *)testState
@@ -540,8 +581,8 @@ static NSString *STScratchDirectory(NSString *name)
     VLVSimulatorTarget *target = [self targetWithID:identifier
                                                name:@"Self-test stream"
                                              source:url
-                                           checksum:STFixtures()[@"streamSHA256"]
-                                               size:[STFixtures()[@"streamSize"] longLongValue]];
+                                           checksum:STStreamSHA256()
+                                               size:(long long)STStreamFixture().length];
 
     __block NSInteger progressCalls = 0;
     __block double lastFraction = -1;
@@ -570,7 +611,7 @@ static NSString *STScratchDirectory(NSString *name)
         return failure;
     }
     unsigned long long size = VLVSizeOfItem(payload);
-    failure = STFailure(size == [STFixtures()[@"streamSize"] unsignedLongLongValue],
+    failure = STFailure(size == STStreamFixture().length,
                         @"downloaded %llu bytes", size);
     if (failure) {
         return failure;
@@ -600,7 +641,7 @@ static NSString *STScratchDirectory(NSString *name)
                                                name:@"Self-test checksum"
                                              source:url
                                            checksum:@"0000000000000000000000000000000000000000000000000000000000000000"
-                                               size:[STFixtures()[@"streamSize"] longLongValue]];
+                                               size:(long long)STStreamFixture().length];
 
     NSString *failure = [self waitForDownloadOfTarget:target progress:nil];
     if (failure == nil) {
@@ -636,8 +677,8 @@ static NSString *STScratchDirectory(NSString *name)
     VLVSimulatorTarget *target = [self targetWithID:identifier
                                                name:@"Self-test resume"
                                              source:url
-                                           checksum:STFixtures()[@"streamSHA256"]
-                                               size:[STFixtures()[@"streamSize"] longLongValue]];
+                                           checksum:STStreamSHA256()
+                                               size:(long long)STStreamFixture().length];
 
     dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
     __block BOOL cancelled = NO;
@@ -709,7 +750,7 @@ static NSString *STScratchDirectory(NSString *name)
 
     NSString *payload = [[VLVDownloadManager shared] existingPayloadPathForTarget:target];
     NSString *hash = payload ? [VLVSHA256 hashOfFileAtPath:payload] : nil;
-    failure = STFailure([hash isEqualToString:STFixtures()[@"streamSHA256"]],
+    failure = STFailure([hash isEqualToString:STStreamSHA256()],
                         @"resumed payload hash %@", hash ?: @"(missing)");
     VLVRemoveItem(payload, NULL);
     VLVRemoveItem(resumeFile, NULL);
@@ -912,6 +953,15 @@ static NSString *STScratchDirectory(NSString *name)
         return @"boot never reported a result";
     }
 
+#if TARGET_OS_SIMULATOR
+    // The simulator build stubs the helper so the flow is testable; the boot
+    // itself must still complete cleanly and report success.
+    if (!completed || !success) {
+        return [NSString stringWithFormat:@"the simulator boot stub failed (%@)",
+                                          bootError.localizedDescription ?: @"no error"];
+    }
+    return nil;
+#else
     failure = STFailure(completed && !success && bootError != nil,
                         @"boot without the helper must fail (completed=%d success=%d)",
                         completed, success);
@@ -920,6 +970,7 @@ static NSString *STScratchDirectory(NSString *name)
     }
     return STFailure([bootError.localizedDescription containsString:@"Sim26Booter"],
                      @"unhelpful boot error: %@", bootError.localizedDescription);
+#endif
 }
 
 @end

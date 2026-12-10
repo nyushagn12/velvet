@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
 """Generate the Xcode projects used for cloud simulator verification.
 
-  Velvet.xcodeproj        the app itself (Theos still builds the .deb)
-  VelvetSelfTest.xcodeproj  pipeline harness: real Core + Engines sources,
-                             loopback HTTP, ZIP fixtures, engine prepare tests
+  Velvet.xcodeproj  the app, including the pipeline self-test screen that
+                    lives under Settings > Diagnostics
 
-Theos remains the packaging system for the jailbreak build; these projects only
-exist so the same sources can be compiled for the iOS Simulator (Revyl).
+Theos remains the packaging system for the jailbreak build; this project only
+exists so the same sources can be compiled for the iOS Simulator (Revyl).
 
 Usage:
-  python3 scripts/gen_xcodeproj.py            # both projects
-  python3 scripts/gen_xcodeproj.py --velvet
-  python3 scripts/gen_xcodeproj.py --selftest
+  python3 scripts/gen_xcodeproj.py
 """
 
 from __future__ import annotations
@@ -41,26 +38,14 @@ CONFIGS = {
         "source_roots": ["Velvet"],
         "resources": [
             "Resources/catalog.json",
+            "Resources/fixtures.json",
+            "Resources/sample.zip",
+            "Resources/evil.zip",
             "Resources/AppIcon60x60@2x.png",
             "Resources/AppIcon60x60@3x.png",
         ],
         "info_plist": "Resources/Info.plist",
         "defines": [],
-        "frameworks": FRAMEWORKS,
-    },
-    "selftest": {
-        "app_name": "VelvetSelfTest",
-        "product": "VelvetSelfTest",
-        "bundle_id": "com.hxrizxn.velvet.selftest",
-        "source_roots": ["Velvet/Core", "Velvet/Engines", "SelfTest"],
-        "resources": [
-            "SelfTest/Resources/fixtures.json",
-            "SelfTest/Resources/sample.zip",
-            "SelfTest/Resources/evil.zip",
-            "SelfTest/Resources/stream.bin",
-        ],
-        "info_plist": "SelfTest/Resources/Info.plist",
-        "defines": ["VLV_REAL_TRANSPORT=1"],
         "frameworks": FRAMEWORKS,
     },
 }

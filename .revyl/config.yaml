@@ -16,15 +16,3 @@ build:
               -derivedDataPath build ARCHS=arm64
         output_path: build/Build/Products/Release-iphonesimulator/*.app
         image: ios-macos-26-xcode-26.5
-    selftest:
-      ios:
-        app_id: "fbe893d6-363b-4206-9cac-9ae6a2a8fa3f"
-        build_commands:
-          - name: Build the Velvet self-test harness for the iOS Simulator
-            run: >-
-              xcodebuild -project VelvetSelfTest.xcodeproj -scheme VelvetSelfTest
-              -configuration Release -sdk iphonesimulator
-              -destination 'generic/platform=iOS Simulator'
-              -derivedDataPath build-selftest ARCHS=arm64
-        output_path: build-selftest/Build/Products/Release-iphonesimulator/*.app
-        image: ios-macos-26-xcode-26.5

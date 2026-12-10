@@ -50,7 +50,7 @@ static UIColor *STAccent(void)
 {
     [super viewDidLoad];
 
-    self.title = @"Velvet Self-Test";
+    self.title = @"Self-Test";
     self.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.view.backgroundColor = STBackground();
     self.tableView.backgroundColor = STBackground();

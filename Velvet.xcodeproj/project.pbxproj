@@ -20,6 +20,9 @@
 		2F32F0ECCBF85D82EDEB1523 /* VLVEngineLegacy.m in Sources */ = {isa = PBXBuildFile; fileRef = BC828A18B91A941BF566E198 /* VLVEngineLegacy.m */; };
 		2B938CDFEF8630DDAA3E5C99 /* VLVEngineSol.m in Sources */ = {isa = PBXBuildFile; fileRef = 3532CC189AA3557F876735F0 /* VLVEngineSol.m */; };
 		CF9F32A0454A24DF86CB5EFF /* VLVEngineSolarium.m in Sources */ = {isa = PBXBuildFile; fileRef = A6C71856959A140906920050 /* VLVEngineSolarium.m */; };
+		FD1023DE6B54AD7AB3946FE9 /* STHTTPServer.m in Sources */ = {isa = PBXBuildFile; fileRef = 58CFD001EA27A5461F2C452D /* STHTTPServer.m */; };
+		8B7618E9CC9FF09E42C1141F /* STResultsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 9DCEE7780A2208A8A6AF8AE5 /* STResultsViewController.m */; };
+		3300459A2644FAAE6B17CAEE /* STRunner.m in Sources */ = {isa = PBXBuildFile; fileRef = A4AFAFF8861E4C1406896A47 /* STRunner.m */; };
 		0C8C251E1D1DEEAF8272BF98 /* VLVLogViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = CA07D4BDABA5DB368091EB7E /* VLVLogViewController.m */; };
 		E1CFE9721D1D8DB175795029 /* VLVOptionRow.m in Sources */ = {isa = PBXBuildFile; fileRef = C0036860AD60575EB0583F3B /* VLVOptionRow.m */; };
 		570E4812674851B2B274BE0D /* VLVRootViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 04D2C3ABD929E6289E517952 /* VLVRootViewController.m */; };
@@ -27,6 +30,9 @@
 		D67241118A888AFF750683DA /* VLVTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = FE22ED2D333BC110FCDE1715 /* VLVTheme.m */; };
 		62F34987BBDAFDA9DB0DCC5D /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = B55605F0A3ABA4804CE50762 /* main.m */; };
 		7FA57CEF6219C75347C9213A /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 3898C07FA34CC9B45F58185E /* catalog.json */; };
+		6DE891217EBBF4CEE0EEF583 /* fixtures.json in Resources */ = {isa = PBXBuildFile; fileRef = E017DE669FB00EB00699114C /* fixtures.json */; };
+		A093B71D8A3A0D53A0B0F9EB /* sample.zip in Resources */ = {isa = PBXBuildFile; fileRef = C87591B637FF228821E141C5 /* sample.zip */; };
+		B6E4751CA51803D98E262234 /* evil.zip in Resources */ = {isa = PBXBuildFile; fileRef = 2C8C1E445C122B99C2B97085 /* evil.zip */; };
 		0957E8D3C1A3859B95D6DA89 /* AppIcon60x60@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */; };
 		3CCA334D65513F6A21423309 /* AppIcon60x60@3x.png in Resources */ = {isa = PBXBuildFile; fileRef = 9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */; };
 		12CCCBCF3289227CDA27127A /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9488543B07E795D92444E71 /* UIKit.framework */; };
@@ -50,6 +56,9 @@
 		BC828A18B91A941BF566E198 /* VLVEngineLegacy.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVEngineLegacy.m; sourceTree = "<group>"; };
 		3532CC189AA3557F876735F0 /* VLVEngineSol.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVEngineSol.m; sourceTree = "<group>"; };
 		A6C71856959A140906920050 /* VLVEngineSolarium.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVEngineSolarium.m; sourceTree = "<group>"; };
+		58CFD001EA27A5461F2C452D /* STHTTPServer.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = STHTTPServer.m; sourceTree = "<group>"; };
+		9DCEE7780A2208A8A6AF8AE5 /* STResultsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = STResultsViewController.m; sourceTree = "<group>"; };
+		A4AFAFF8861E4C1406896A47 /* STRunner.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = STRunner.m; sourceTree = "<group>"; };
 		CA07D4BDABA5DB368091EB7E /* VLVLogViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVLogViewController.m; sourceTree = "<group>"; };
 		C0036860AD60575EB0583F3B /* VLVOptionRow.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVOptionRow.m; sourceTree = "<group>"; };
 		04D2C3ABD929E6289E517952 /* VLVRootViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVRootViewController.m; sourceTree = "<group>"; };
@@ -70,12 +79,18 @@
 		90BE227D33F3C3C622A30921 /* VLVEngineLegacy.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVEngineLegacy.h; sourceTree = "<group>"; };
 		69C9B5325EC6BF93BCA548FC /* VLVEngineSol.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVEngineSol.h; sourceTree = "<group>"; };
 		834B874C0C7B59EDE21EA8DA /* VLVEngineSolarium.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVEngineSolarium.h; sourceTree = "<group>"; };
+		ADF061F47CB823021F47855C /* STHTTPServer.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = STHTTPServer.h; sourceTree = "<group>"; };
+		807BE6DC15D907627DF6D050 /* STResultsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = STResultsViewController.h; sourceTree = "<group>"; };
+		2DF95C00202E0B77649555CA /* STRunner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = STRunner.h; sourceTree = "<group>"; };
 		584D8C690C65E0A21A07B0FE /* VLVLogViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVLogViewController.h; sourceTree = "<group>"; };
 		2214487340273B739B872174 /* VLVOptionRow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVOptionRow.h; sourceTree = "<group>"; };
 		141F0B8254A1CF6179B149F3 /* VLVRootViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVRootViewController.h; sourceTree = "<group>"; };
 		7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSettingsViewController.h; sourceTree = "<group>"; };
 		50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVTheme.h; sourceTree = "<group>"; };
 		3898C07FA34CC9B45F58185E /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
+		E017DE669FB00EB00699114C /* fixtures.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = fixtures.json; sourceTree = "<group>"; };
+		C87591B637FF228821E141C5 /* sample.zip */ = {isa = PBXFileReference; lastKnownFileType = archive.zip; path = sample.zip; sourceTree = "<group>"; };
+		2C8C1E445C122B99C2B97085 /* evil.zip */ = {isa = PBXFileReference; lastKnownFileType = archive.zip; path = evil.zip; sourceTree = "<group>"; };
 		43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@2x.png"; sourceTree = "<group>"; };
 		9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon60x60@3x.png"; sourceTree = "<group>"; };
 		E17880A312A4AE0F1F118119 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -103,6 +118,9 @@
 		); sourceTree = "<group>"; };
 		887A6F90336FF23D95C3914B /* Resources */ = {isa = PBXGroup; children = (
 			3898C07FA34CC9B45F58185E /* catalog.json */,
+			E017DE669FB00EB00699114C /* fixtures.json */,
+			C87591B637FF228821E141C5 /* sample.zip */,
+			2C8C1E445C122B99C2B97085 /* evil.zip */,
 			43D46EC9FB51304A24EDAC2B /* AppIcon60x60@2x.png */,
 			9E49DA7569A9CE2BE52899C7 /* AppIcon60x60@3x.png */,
 			E17880A312A4AE0F1F118119 /* Info.plist */,
@@ -112,6 +130,7 @@
 			DE594B341AB76077C2CD0746 /* App */,
 			D879917506C3BFB28269A89F /* Core */,
 			7D539A137554B145F8C8C907 /* Engines */,
+			AEFA69424CD5304A8355FAE3 /* SelfTest */,
 			3121D6E19CB7E129642C8334 /* UI */,
 		); path = Velvet; sourceTree = "<group>"; };
 		DE594B341AB76077C2CD0746 /* App */ = {isa = PBXGroup; children = (
@@ -148,6 +167,14 @@
 			69C9B5325EC6BF93BCA548FC /* VLVEngineSol.h */,
 			834B874C0C7B59EDE21EA8DA /* VLVEngineSolarium.h */,
 		); path = Engines; sourceTree = "<group>"; };
+		AEFA69424CD5304A8355FAE3 /* SelfTest */ = {isa = PBXGroup; children = (
+			58CFD001EA27A5461F2C452D /* STHTTPServer.m */,
+			9DCEE7780A2208A8A6AF8AE5 /* STResultsViewController.m */,
+			A4AFAFF8861E4C1406896A47 /* STRunner.m */,
+			ADF061F47CB823021F47855C /* STHTTPServer.h */,
+			807BE6DC15D907627DF6D050 /* STResultsViewController.h */,
+			2DF95C00202E0B77649555CA /* STRunner.h */,
+		); path = SelfTest; sourceTree = "<group>"; };
 		3121D6E19CB7E129642C8334 /* UI */ = {isa = PBXGroup; children = (
 			CA07D4BDABA5DB368091EB7E /* VLVLogViewController.m */,
 			C0036860AD60575EB0583F3B /* VLVOptionRow.m */,
@@ -188,6 +215,9 @@
 /* Begin PBXResourcesBuildPhase section */
 		7CE3152AEBA21944D85C898E /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
 			7FA57CEF6219C75347C9213A /* catalog.json in Resources */,
+			6DE891217EBBF4CEE0EEF583 /* fixtures.json in Resources */,
+			A093B71D8A3A0D53A0B0F9EB /* sample.zip in Resources */,
+			B6E4751CA51803D98E262234 /* evil.zip in Resources */,
 			0957E8D3C1A3859B95D6DA89 /* AppIcon60x60@2x.png in Resources */,
 			3CCA334D65513F6A21423309 /* AppIcon60x60@3x.png in Resources */,
 		); runOnlyForDeploymentPostprocessing = 0; };
@@ -208,6 +238,9 @@
 			2F32F0ECCBF85D82EDEB1523 /* VLVEngineLegacy.m in Sources */,
 			2B938CDFEF8630DDAA3E5C99 /* VLVEngineSol.m in Sources */,
 			CF9F32A0454A24DF86CB5EFF /* VLVEngineSolarium.m in Sources */,
+			FD1023DE6B54AD7AB3946FE9 /* STHTTPServer.m in Sources */,
+			8B7618E9CC9FF09E42C1141F /* STResultsViewController.m in Sources */,
+			3300459A2644FAAE6B17CAEE /* STRunner.m in Sources */,
 			0C8C251E1D1DEEAF8272BF98 /* VLVLogViewController.m in Sources */,
 			E1CFE9721D1D8DB175795029 /* VLVOptionRow.m in Sources */,
 			570E4812674851B2B274BE0D /* VLVRootViewController.m in Sources */,

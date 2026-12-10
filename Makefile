@@ -14,7 +14,8 @@ Velvet_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
 	-I$(THEOS_PROJECT_DIR)/Velvet/App \
 	-I$(THEOS_PROJECT_DIR)/Velvet/Core \
 	-I$(THEOS_PROJECT_DIR)/Velvet/Engines \
-	-I$(THEOS_PROJECT_DIR)/Velvet/UI
+	-I$(THEOS_PROJECT_DIR)/Velvet/UI \
+	-I$(THEOS_PROJECT_DIR)/Velvet/SelfTest
 Velvet_CODESIGN_FLAGS = -Sentitlements.plist
 Velvet_INSTALL_PATH = /Applications
 Velvet_RESOURCE_DIRS = Resources
