@@ -157,7 +157,13 @@ static NSString *STScratchDirectory(NSString *name)
     });
     dispatch_resume(beat);
 
-    // DIAGNOSTIC: isolate which ingredient of the boot spawn kills the app.
+    // DIAGNOSTIC: idle with no child process at all.
+    [results addObject:[self run:@"Idle probe" block:^NSString *{
+        VLVLog(@"[idle] start, no child process");
+        [NSThread sleepForTimeInterval:8];
+        VLVLog(@"[idle] done");
+        return nil;
+    }]];
     [results addObject:[self run:@"Spawn matrix" block:^NSString *{
         return [self testSpawnMatrix];
     }]];
