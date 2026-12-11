@@ -9,6 +9,11 @@ APPLICATION_NAME = Velvet
 Velvet_FILES = $(shell find Velvet -name '*.m' -type f)
 Velvet_FRAMEWORKS = Foundation UIKit CoreGraphics QuartzCore UniformTypeIdentifiers
 Velvet_LDFLAGS = -lz
+# Building on Linux: the host clang's default linker cannot emit Mach-O, so use
+# ld64.lld and give it the platform triple it wants explicitly.
+ifeq ($(shell uname -s),Linux)
+Velvet_LDFLAGS += -fuse-ld=/usr/bin/ld64.lld -Wl,-platform_version,ios,16.0,16.5
+endif
 Velvet_CFLAGS = -fobjc-arc -Wall -Wextra -Wno-unused-parameter \
 	-I$(THEOS_PROJECT_DIR)/Velvet \
 	-I$(THEOS_PROJECT_DIR)/Velvet/App \

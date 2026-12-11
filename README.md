@@ -36,6 +36,11 @@ Makefile      Theos build (rootless .deb)
 
 ## Building the .deb (device)
 
+Building on Linux needs a Mach-O linker and signer in the Theos toolchain:
+`ld64.lld` (the Makefile passes it to clang) and `ldid` for signing, both of
+which the Makefile expects on the toolchain path. On macOS the stock clang and
+`ldid` are used instead.
+
 Requires [Theos](https://theos.dev) and a `$THEOS` checkout.
 
 ```sh
