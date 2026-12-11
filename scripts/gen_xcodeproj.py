@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEPLOYMENT_TARGET = "16.0"
-MARKETING_VERSION = "0.1.0"
+MARKETING_VERSION = "0.1.1"
 
 FRAMEWORKS = [
     "UIKit.framework",

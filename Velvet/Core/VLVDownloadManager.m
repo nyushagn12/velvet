@@ -186,20 +186,50 @@ static BOOL VLVFindResumeLocalPath(id node, NSString **foundPath)
                     [(NSDictionary *)plist objectForKey:@"$objects"] != nil;
     if (archived || ![plist isKindOfClass:[NSDictionary class]]) {
         NSSet *classes = [NSSet setWithObjects:[NSDictionary class], [NSMutableDictionary class],
-                                                [NSArray class], [NSMutableArray class], [NSString class],
-                                                [NSURL class], [NSNumber class], [NSData class], nil];
+                                                [NSArray class], [NSMutableArray class], [NSSet class],
+                                                [NSString class], [NSMutableString class], [NSURL class],
+                                                [NSNumber class], [NSData class], [NSDate class],
+                                                [NSURLRequest class], [NSMutableURLRequest class],
+                                                [NSUUID class], [NSNull class], nil];
+        NSError *decodeError = nil;
         @try {
-            plist = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes fromData:data error:NULL];
+            plist = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes
+                                                       fromData:data
+                                                          error:&decodeError];
         } @catch (NSException *exception) {
             plist = nil;
+            decodeError = [NSError errorWithDomain:@"VelvetResumeDecode"
+                                              code:1
+                                          userInfo:@{NSLocalizedDescriptionKey :
+                                                         exception.reason ?: exception.name ?: @"exception"}];
+        }
+        if (plist == nil) {
+            // Secure decoding is strict about classes it does not know; the
+            // legacy entry point reads the same archive without an allowlist.
+            @try {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+                plist = [NSKeyedUnarchiver unarchiveTopLevelObjectWithData:data error:NULL];
+#pragma clang diagnostic pop
+            } @catch (NSException *exception) {
+                plist = nil;
+            }
+        }
+        if (plist == nil) {
+            VLVLog(@"Download: resume blob did not decode (%@).",
+                   decodeError.localizedDescription ?: @"no error");
         }
     }
     if (plist == nil) {
-        // Unreadable blob: let NSURLSession decide (the fallback below recovers).
+        // Some releases store a shape we cannot parse. There is nothing to check
+        // against, so trust NSURLSession with it: refusing every resume would
+        // make a cancelled multi-gigabyte download start from zero.
+        VLVLog(@"Download: resume blob is opaque; letting NSURLSession resume it.");
         return YES;
     }
     NSString *localPath = nil;
     if (!VLVFindResumeLocalPath(plist, &localPath) || localPath.length == 0) {
+        VLVLog(@"Download: resume blob names no partial file; letting NSURLSession try.");
         return YES;
     }
     if ([localPath hasPrefix:@"file://"]) {
@@ -235,6 +265,17 @@ static BOOL VLVFindResumeLocalPath(id node, NSString **foundPath)
                       progress:(nullable VLVDownloadProgressHandler)progress
                     completion:(VLVDownloadCompletionHandler)completion
 {
+    return [self startDownloadForTarget:target
+                              sourceURL:nil
+                               progress:progress
+                             completion:completion];
+}
+
+- (BOOL)startDownloadForTarget:(VLVSimulatorTarget *)target
+                     sourceURL:(nullable NSString *)sourceURL
+                      progress:(nullable VLVDownloadProgressHandler)progress
+                    completion:(VLVDownloadCompletionHandler)completion
+{
     if (self.downloading) {
         NSError *error = [NSError errorWithDomain:VLVDownloadErrorDomain
                                              code:VLVDownloadErrorBusy
@@ -244,7 +285,7 @@ static BOOL VLVFindResumeLocalPath(id node, NSString **foundPath)
         return NO;
     }
 
-    NSString *source = target.sourceURL;
+    NSString *source = sourceURL.length > 0 ? sourceURL : target.sourceURL;
     BOOL placeholder = [source hasPrefix:@"simulator://"];
 
 #if TARGET_OS_SIMULATOR

@@ -1,6 +1,6 @@
 Package: com.hxrizxn.velvet
 Name: Velvet
-Version: 0.1.0
+Version: 0.1.1
 Architecture: iphoneos-arm64
 Description: Boot iOS 26 and more on your iPhone!
 Maintainer: Hxrizxn

@@ -11,8 +11,9 @@ of three boot engines, and boots it through the Sim26Booter helper.
 1. **Target** — iOS 26 (default), or iOS 27 / iOS 18 (experimental, Sol only).
 2. **Engine** — Solarium (default), Legacy (fallback), Sol (experimental).
 3. **Device profile** — iPhone 8 Plus (native) or a spoofed profile.
-4. **Download** — streamed to disk, resumable, optional SHA-256 check. Files
-   stay until you delete them in **Settings**.
+4. **Get the runtime** — download from the catalog, import a `.simruntime` /
+   `.zip` from Files, or paste a direct link. Files stay until you delete them
+   in **Settings**.
 5. **Set Up** — extracts/validates the `.simruntime`, applies the engine
    overlay.
 6. **Boot** — inspects the runtime, prepares the simulated device, then runs
@@ -139,6 +140,22 @@ Engine flags:
 The helper must print a line containing `VELVET_BOOT_READY` once the simulated
 system is up, and may keep running as its supervisor.
 
+## Getting a runtime
+
+Velvet does not ship a runtime, and the catalog leaves the URLs empty on
+purpose: a runtime is 6–10 GB and Apple gates most of them behind a (free)
+Apple ID. The app explains this in **Settings > About > Get a Runtime**.
+
+| Route | Works where | Notes |
+| ----- | ----------- | ----- |
+| Xcode > Settings > Platforms > iOS 26 > Get, then copy the mount path from `xcrun simctl runtime list` | Mac | The supported path. `ditto -c -k --sequesterRsrc --keepParent "iOS 26.simruntime" iOS26.zip`, then AirDrop the zip to the phone. |
+| [developer.apple.com/download/all](https://developer.apple.com/download/all/?q=simulator%20runtime) | Any browser with an Apple ID | The `.dmg` must be opened on a computer: iOS has no `hdiutil`. 7-Zip 22.00+ reads APFS images, so extract `Library/Developer/CoreSimulator/Profiles/Runtimes/*.simruntime` on Linux or Windows. |
+| [speedwagon](https://github.com/timsutton/speedwagon) | Linux, Windows | Downloads the pre-iOS 18 runtimes that Apple still publishes unauthenticated on `devimages-cdn.apple.com` (e.g. `com.apple.pkg.iPhoneSimulatorSDK15_5-15.5.1.1653527639.dmg`, 5.4 GB). iOS 18 and later entries in Apple's public index resolve to MobileAsset identifiers instead of a direct file, so they need one of the routes above. |
+| A link you already have | Anything | **Get Runtime > Download from URL…** stores the link per target and downloads it with resume support. Only use links you trust: Velvet can only verify a checksum the catalog provides, and it provides none for pasted links. |
+
+Imported and downloaded payloads stay on disk until **Settings > Downloads >
+Delete**. `.dmg` is deliberately unsupported on-device.
+
 ## Payload formats
 
 - `.simruntime` bundle (directory) — copied into the runtime directory.
@@ -146,7 +163,8 @@ system is up, and may keep running as its supervisor.
 - `.dmg` — not supported on-device; extract a `.simruntime` first.
 
 Catalog entries live in `Resources/catalog.json`. Empty `url` disables
-**Download** for that target; **Import Image** (Files) still works.
+**Download** for that target; **Import File** (Files) still works, and
+**Download from URL** stores a link you paste.
 
 ## Self-Test (Settings > Diagnostics)
 
@@ -164,11 +182,22 @@ What it covers:
 | Engines | directory payload, ZIP payload, `.dmg` rejection, per-target gating |
 | Boot chain | runtime inspection (good, no `launchd_sim`, wrong platform, missing bundle), simulated device home (tree, bootstrap plist, stable UDID), boot lifecycle (ready helper that stays resident, failing helper with its exit status and last line, helper that never reports readiness and must be stopped and reaped) |
 
+The suite only ever runs fixture helpers it wrote itself: on a jailbroken device
+the boot-contract check reports `SKIP` when a real `sim26booter` is installed,
+so a self-test can never take over `launchd_sim`.
+
 Rows report the failure detail inline, and the on-device log
 (**Settings > Diagnostics > View Log**) keeps the full output. Uncaught
 exceptions and fatal signals are appended to that log as `[crash]` entries
 (signal plus backtrace), so a failing run leaves a breadcrumb instead of a
 silent disappearance.
+
+If a test takes the process down before anything is flushed (jetsam, watchdog,
+a crash inside CFNetwork), the suite has already written the name of the test it
+was running to `selftest-progress.json` in the app's data directory.
+**Settings > Diagnostics > Export Diagnostics** bundles that last step with the
+log into a shareable text file, which is what a bug report needs.
+
 
 ## What is verified where
 
@@ -180,6 +209,10 @@ silent disappearance.
 - **Jailbroken iPhone 8 Plus (iOS 16.7.x, Dopamine):** the same code plus the
   real runtime images and the real `sim26booter` helper. Only this device can
   prove a runtime actually boots.
+
+Latest simulator run (build `c8d708bb`): self-test 18/18, Import/Get Runtime
+sheets render, Download → Payload ready → Set Up → Ready to boot → Running, and
+**Export Diagnostics** produces a 9 KB report containing the last self-test step.
 
 ## Credits
 

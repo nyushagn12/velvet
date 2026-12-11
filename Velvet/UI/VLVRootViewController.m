@@ -8,6 +8,7 @@
 #import "VLVOptionRow.h"
 #import "VLVPaths.h"
 #import "VLVSettingsViewController.h"
+#import "VLVSourceHelpViewController.h"
 #import "VLVState.h"
 #import "VLVTheme.h"
 #import <TargetConditionals.h>
@@ -308,8 +309,15 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     // testable end to end; no real source is required.
     return YES;
 #else
-    return self.target.sourceURL.length > 0;
+    return self.downloadSource.length > 0;
 #endif
+}
+
+/// The URL a download would use: a link the user pasted wins over the catalog.
+- (nullable NSString *)downloadSource
+{
+    NSString *custom = [[VLVState shared] sourceURLForTarget:self.target.identifier];
+    return custom.length > 0 ? custom : self.target.sourceURL;
 }
 
 - (BOOL)engineSupportsTarget
@@ -402,7 +410,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
             self.stepLabel.text = @"Runtime not downloaded";
             self.detailLabel.text = [self canDownload]
                 ? [NSString stringWithFormat:@"%@ is ready to download.", self.target.name]
-                : @"No source configured. Import a .simruntime or .zip from Files.";
+                : @"Get a .simruntime: import one, or paste a direct download link.";
             break;
         case VLVStageDownloading: {
             self.stepLabel.text = [NSString stringWithFormat:@"Downloading %@", self.target.name];
@@ -465,7 +473,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
 
     switch (stage) {
         case VLVStageNeedsPayload:
-            title = [self canDownload] ? @"Download" : @"Import Image";
+            title = [self canDownload] ? @"Download" : @"Get Runtime";
             break;
         case VLVStageDownloading:
             title = @"Cancel Download";
@@ -517,7 +525,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     if (stage == VLVStageNeedsPayload) {
         self.hintLabel.text = [self canDownload]
             ? @"The payload stays on disk until you delete it in Settings."
-            : @"Archives are extracted on-device. DMGs must be unpacked first.";
+            : @"A runtime comes from Xcode or Apple's downloads; Velvet imports it.";
     } else if (stage == VLVStageDownloading) {
         self.hintLabel.text = @"You can cancel; progress resumes from where it stopped.";
     } else if (stage == VLVStageReadyToBoot || stage == VLVStageBooted) {
@@ -566,8 +574,31 @@ typedef NS_ENUM(NSInteger, VLVStage) {
     } else if ([self canDownload]) {
         [self beginDownload];
     } else {
-        [self presentImporter];
+        [self presentSourceHelp];
     }
+}
+
+- (void)presentSourceHelp
+{
+    VLVSourceHelpViewController *help = [[VLVSourceHelpViewController alloc] init];
+    help.suggestedURL = [[VLVState shared] sourceURLForTarget:self.target.identifier];
+    help.onImport = ^{
+        [self presentImporter];
+    };
+    __weak typeof(self) weakSelf = self;
+    help.onDownloadURL = ^(NSString *url) {
+        __strong typeof(weakSelf) self = weakSelf;
+        if (self == nil) {
+            return;
+        }
+        [[VLVState shared] setSourceURL:url forTarget:self.target.identifier];
+        [self beginDownload];
+    };
+
+    UINavigationController *navigation =
+        [[UINavigationController alloc] initWithRootViewController:help];
+    navigation.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:navigation animated:YES completion:nil];
 }
 
 - (void)beginDownload
@@ -578,6 +609,7 @@ typedef NS_ENUM(NSInteger, VLVStage) {
 
     __weak typeof(self) weakSelf = self;
     BOOL started = [[VLVDownloadManager shared] startDownloadForTarget:target
+                                                             sourceURL:[self downloadSource]
                                                               progress:^(double fraction, long long received, long long expected) {
                                                                   __strong typeof(weakSelf) self = weakSelf;
                                                                   self.downloadFraction = fraction;
@@ -621,8 +653,19 @@ typedef NS_ENUM(NSInteger, VLVStage) {
 
 - (void)presentImporter
 {
+    NSMutableArray<UTType *> *types = [NSMutableArray arrayWithObject:UTTypeZIP];
+    UTType *folder = [UTType typeWithIdentifier:@"public.folder"];
+    if (folder != nil) {
+        [types addObject:folder];
+    }
+    UTType *runtime = [UTType typeWithFilenameExtension:@"simruntime"];
+    if (runtime != nil) {
+        [types addObject:runtime];
+    }
+    [types addObject:UTTypeItem];
+
     UIDocumentPickerViewController *picker =
-        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[ UTTypeItem ]
+        [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types
                                                                    asCopy:YES];
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
@@ -637,9 +680,16 @@ typedef NS_ENUM(NSInteger, VLVStage) {
         return;
     }
 
+    // Imported picker URLs are security-scoped copies, but a jailbroken build
+    // has no sandbox; the calls are harmless and keep the stock build working.
+    BOOL scoped = [url startAccessingSecurityScopedResource];
+
     VLVSimulatorTarget *target = self.target;
     NSError *error = nil;
     NSString *path = [[VLVDownloadManager shared] storeImportedFileAtURL:url forTarget:target error:&error];
+    if (scoped) {
+        [url stopAccessingSecurityScopedResource];
+    }
     if (path == nil) {
         self.failure = error;
         [self refresh];

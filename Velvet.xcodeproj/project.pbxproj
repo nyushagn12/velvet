@@ -30,6 +30,7 @@
 		E1CFE9721D1D8DB175795029 /* VLVOptionRow.m in Sources */ = {isa = PBXBuildFile; fileRef = C0036860AD60575EB0583F3B /* VLVOptionRow.m */; };
 		570E4812674851B2B274BE0D /* VLVRootViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 04D2C3ABD929E6289E517952 /* VLVRootViewController.m */; };
 		84F1D9409DEA15AB113B8679 /* VLVSettingsViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 8A2031F8FD3B27CEDF8BBE6A /* VLVSettingsViewController.m */; };
+		0ED0C3797A572F5ECE30BFB7 /* VLVSourceHelpViewController.m in Sources */ = {isa = PBXBuildFile; fileRef = 5D8DCF2818C9A8B2EC55C713 /* VLVSourceHelpViewController.m */; };
 		D67241118A888AFF750683DA /* VLVTheme.m in Sources */ = {isa = PBXBuildFile; fileRef = FE22ED2D333BC110FCDE1715 /* VLVTheme.m */; };
 		62F34987BBDAFDA9DB0DCC5D /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = B55605F0A3ABA4804CE50762 /* main.m */; };
 		7FA57CEF6219C75347C9213A /* catalog.json in Resources */ = {isa = PBXBuildFile; fileRef = 3898C07FA34CC9B45F58185E /* catalog.json */; };
@@ -69,6 +70,7 @@
 		C0036860AD60575EB0583F3B /* VLVOptionRow.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVOptionRow.m; sourceTree = "<group>"; };
 		04D2C3ABD929E6289E517952 /* VLVRootViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVRootViewController.m; sourceTree = "<group>"; };
 		8A2031F8FD3B27CEDF8BBE6A /* VLVSettingsViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVSettingsViewController.m; sourceTree = "<group>"; };
+		5D8DCF2818C9A8B2EC55C713 /* VLVSourceHelpViewController.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVSourceHelpViewController.m; sourceTree = "<group>"; };
 		FE22ED2D333BC110FCDE1715 /* VLVTheme.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = VLVTheme.m; sourceTree = "<group>"; };
 		B55605F0A3ABA4804CE50762 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
 		9D10F3366168EF0D0F520045 /* VLVAppDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVAppDelegate.h; sourceTree = "<group>"; };
@@ -95,6 +97,7 @@
 		2214487340273B739B872174 /* VLVOptionRow.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVOptionRow.h; sourceTree = "<group>"; };
 		141F0B8254A1CF6179B149F3 /* VLVRootViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVRootViewController.h; sourceTree = "<group>"; };
 		7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSettingsViewController.h; sourceTree = "<group>"; };
+		2C63722986804D146BC1967E /* VLVSourceHelpViewController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVSourceHelpViewController.h; sourceTree = "<group>"; };
 		50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = VLVTheme.h; sourceTree = "<group>"; };
 		3898C07FA34CC9B45F58185E /* catalog.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = catalog.json; sourceTree = "<group>"; };
 		E017DE669FB00EB00699114C /* fixtures.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = fixtures.json; sourceTree = "<group>"; };
@@ -195,11 +198,13 @@
 			C0036860AD60575EB0583F3B /* VLVOptionRow.m */,
 			04D2C3ABD929E6289E517952 /* VLVRootViewController.m */,
 			8A2031F8FD3B27CEDF8BBE6A /* VLVSettingsViewController.m */,
+			5D8DCF2818C9A8B2EC55C713 /* VLVSourceHelpViewController.m */,
 			FE22ED2D333BC110FCDE1715 /* VLVTheme.m */,
 			584D8C690C65E0A21A07B0FE /* VLVLogViewController.h */,
 			2214487340273B739B872174 /* VLVOptionRow.h */,
 			141F0B8254A1CF6179B149F3 /* VLVRootViewController.h */,
 			7B2D828A83961BAD921AB196 /* VLVSettingsViewController.h */,
+			2C63722986804D146BC1967E /* VLVSourceHelpViewController.h */,
 			50A30A5C5B5E7B30E8A9CAC2 /* VLVTheme.h */,
 		); path = UI; sourceTree = "<group>"; };
 		2FD4985AC466F9A90EC75BEE /* Products */ = {isa = PBXGroup; children = (
@@ -263,6 +268,7 @@
 			E1CFE9721D1D8DB175795029 /* VLVOptionRow.m in Sources */,
 			570E4812674851B2B274BE0D /* VLVRootViewController.m in Sources */,
 			84F1D9409DEA15AB113B8679 /* VLVSettingsViewController.m in Sources */,
+			0ED0C3797A572F5ECE30BFB7 /* VLVSourceHelpViewController.m in Sources */,
 			D67241118A888AFF750683DA /* VLVTheme.m in Sources */,
 			62F34987BBDAFDA9DB0DCC5D /* main.m in Sources */,
 		); runOnlyForDeploymentPostprocessing = 0; };

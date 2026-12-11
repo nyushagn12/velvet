@@ -33,6 +33,7 @@ static NSString *VLVSetupKey(NSString *targetID, NSString *engineID)
 @interface VLVState ()
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSDictionary *> *images;
 @property (nonatomic, strong) NSMutableDictionary<NSString *, NSDictionary *> *setups;
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSString *> *sources;
 @end
 
 @implementation VLVState
@@ -53,6 +54,7 @@ static NSString *VLVSetupKey(NSString *targetID, NSString *engineID)
     if (self) {
         _images = [NSMutableDictionary dictionary];
         _setups = [NSMutableDictionary dictionary];
+        _sources = [NSMutableDictionary dictionary];
 
         VLVSimulatorTarget *defaultTarget = [VLVCatalog targetWithIdentifier:@"ios26"] ?: VLVCatalog.targets.firstObject;
         VLVDeviceProfile *defaultProfile = VLVCatalog.profiles.firstObject;
@@ -115,6 +117,16 @@ static NSString *VLVSetupKey(NSString *targetID, NSString *engineID)
             }
         }];
     }
+
+    NSDictionary *sources = json[@"sources"];
+    if ([sources isKindOfClass:[NSDictionary class]]) {
+        [sources enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
+            if ([key isKindOfClass:[NSString class]] && [value isKindOfClass:[NSString class]] &&
+                [value length] > 0) {
+                self.sources[key] = value;
+            }
+        }];
+    }
 }
 
 - (void)save
@@ -129,6 +141,7 @@ static NSString *VLVSetupKey(NSString *targetID, NSString *engineID)
             },
             @"images" : [self.images copy],
             @"setups" : [self.setups copy],
+            @"sources" : [self.sources copy],
         };
 
         VLVEnsureDirectory(VLVDataRoot(), NULL);
@@ -221,6 +234,30 @@ static NSString *VLVSetupKey(NSString *targetID, NSString *engineID)
         VLVRemoveItem(record.payloadPath, NULL);
     }
     [self.images removeObjectForKey:targetID];
+    [self save];
+    [self notifyChanged];
+}
+
+#pragma mark - Download sources
+
+- (nullable NSString *)sourceURLForTarget:(NSString *)targetID
+{
+    if (targetID.length == 0) {
+        return nil;
+    }
+    return self.sources[targetID];
+}
+
+- (void)setSourceURL:(nullable NSString *)sourceURL forTarget:(NSString *)targetID
+{
+    if (targetID.length == 0) {
+        return;
+    }
+    if (sourceURL.length == 0) {
+        [self.sources removeObjectForKey:targetID];
+    } else {
+        self.sources[targetID] = [sourceURL copy];
+    }
     [self save];
     [self notifyChanged];
 }

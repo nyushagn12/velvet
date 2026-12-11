@@ -1,4 +1,5 @@
 #import "VLVSettingsViewController.h"
+#import "VLVSourceHelpViewController.h"
 #import "VLVCatalog.h"
 #import "VLVEngine.h"
 #import "VLVLog.h"
@@ -7,6 +8,7 @@
 #import "VLVState.h"
 #import "VLVTheme.h"
 #import "STResultsViewController.h"
+#import "STRunner.h"
 
 typedef NS_ENUM(NSInteger, VLVSettingsSection) {
     VLVSettingsSectionDownloads = 0,
@@ -86,9 +88,9 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
         case VLVSettingsSectionRuntimes:
             return MAX((NSInteger)self.setups.count, 1);
         case VLVSettingsSectionLogs:
-            return 3;
+            return 4;
         case VLVSettingsSectionAbout:
-            return 3;
+            return 4;
         default:
             return 0;
     }
@@ -182,6 +184,10 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
                 cell.textLabel.text = @"Run Self-Test";
                 cell.detailTextLabel.text = @"Download, extract, prepare and boot checks.";
                 cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+            } else if (indexPath.row == 2) {
+                cell.textLabel.text = @"Export Diagnostics";
+                cell.detailTextLabel.text = @"Shares the log and the last self-test step.";
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             } else {
                 cell.textLabel.text = @"Clear Log";
                 cell.detailTextLabel.text = @"Removes the on-device log file.";
@@ -197,10 +203,15 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
             } else if (indexPath.row == 1) {
                 cell.textLabel.text = @"Author";
                 cell.detailTextLabel.text = @"Hxrizxn";
-            } else {
+            } else if (indexPath.row == 2) {
                 cell.textLabel.text = @"Source";
                 cell.detailTextLabel.text = @"github.com/nyushagn12/velvet";
                 cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+            } else {
+                cell.textLabel.text = @"Get a Runtime";
+                cell.detailTextLabel.text = @"Where a .simruntime comes from.";
+                cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
             }
             cell.detailTextLabel.textColor = [VLVTheme secondaryText];
             return cell;
@@ -232,6 +243,8 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
         } else if (indexPath.row == 1) {
             STResultsViewController *tests = [[STResultsViewController alloc] init];
             [self.navigationController pushViewController:tests animated:YES];
+        } else if (indexPath.row == 2) {
+            [self exportDiagnostics];
         } else {
             [self confirmClearLog];
         }
@@ -244,6 +257,66 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
             [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
         }
     }
+
+    if (indexPath.section == VLVSettingsSectionAbout && indexPath.row == 3) {
+        VLVSourceHelpViewController *help = [[VLVSourceHelpViewController alloc] init];
+        [self.navigationController pushViewController:help animated:YES];
+    }
+}
+
+#pragma mark - Diagnostics
+
+- (void)exportDiagnostics
+{
+    NSMutableString *report = [NSMutableString string];
+    NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
+    [report appendFormat:@"Velvet %@ (%@)\n",
+                         info[@"CFBundleShortVersionString"] ?: @"?",
+                         info[@"CFBundleVersion"] ?: @"?"];
+    [report appendFormat:@"Device: %@ · %@\n",
+                         [[UIDevice currentDevice] model],
+                         [[UIDevice currentDevice] systemVersion]];
+    [report appendFormat:@"Date: %@\n\n", [NSDate date]];
+
+    NSDictionary<NSString *, id> *journal = [STRunner lastJournalEntry];
+    if (journal != nil) {
+        [report appendFormat:@"Last self-test step: %@ %@ (#%@)\n\n",
+                             journal[@"state"] ?: @"?",
+                             journal[@"name"] ?: @"",
+                             journal[@"index"] ?: @"?"];
+    } else {
+        [report appendString:@"Last self-test step: unknown\n\n"];
+    }
+
+    [report appendString:VLVLogFileContents()];
+
+    NSString *path = [NSTemporaryDirectory()
+        stringByAppendingPathComponent:@"velvet-diagnostics.txt"];
+    NSError *writeError = nil;
+    if (![report writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:&writeError]) {
+        [self presentMessage:@"Could not write the report"
+                     detail:writeError.localizedDescription ?: @"Unknown error."];
+        return;
+    }
+
+    UIActivityViewController *share =
+        [[UIActivityViewController alloc] initWithActivityItems:@[ [NSURL fileURLWithPath:path] ]
+                                         applicationActivities:nil];
+    if (share.popoverPresentationController != nil) {
+        share.popoverPresentationController.sourceView = self.view;
+        share.popoverPresentationController.sourceRect =
+            CGRectMake(CGRectGetMidX(self.view.bounds), CGRectGetMidY(self.view.bounds), 1, 1);
+    }
+    [self presentViewController:share animated:YES completion:nil];
+}
+
+- (void)presentMessage:(NSString *)title detail:(NSString *)detail
+{
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
+                                                                  message:detail
+                                                           preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 #pragma mark - Deletion

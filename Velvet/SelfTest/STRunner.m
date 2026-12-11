@@ -112,6 +112,36 @@ static NSString *STResourcePath(NSString *name, NSString *extension)
     return [[NSBundle mainBundle] pathForResource:name ofType:extension];
 }
 
+/// A crash-safe breadcrumb: the suite writes the test it is about to start to
+/// disk before running it. A SIGKILL (jetsam, watchdog, a plain crash before the
+/// log flushes) leaves the file behind, so the last entry names the culprit.
+static NSString *STJournalPath(void)
+{
+    return [VLVDataRoot() stringByAppendingPathComponent:@"selftest-progress.json"];
+}
+
+static void STJournalWrite(NSDictionary<NSString *, id> *entry)
+{
+    NSData *data = [NSJSONSerialization dataWithJSONObject:entry options:0 error:NULL];
+    [data writeToFile:STJournalPath() atomically:YES];
+}
+
+static void STJournalRecord(NSString *state, NSString *name, NSUInteger index)
+{
+    STJournalWrite(@{
+        @"state" : state,
+        @"name" : name ?: @"",
+        @"index" : @(index),
+        @"pid" : @(getpid()),
+        @"at" : @([[NSDate date] timeIntervalSince1970]),
+    });
+}
+
+static void STJournalFinish(void)
+{
+    STJournalRecord(@"finished", @"", 0);
+}
+
 static NSString *STScratchDirectory(NSString *name)
 {
     NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:name];
@@ -140,6 +170,7 @@ static NSString *STScratchDirectory(NSString *name)
 - (NSArray<STTestResult *> *)runAll
 {
     NSMutableArray<STTestResult *> *results = [NSMutableArray array];
+    STJournalRecord(@"starting", @"", 0);
 
     [results addObject:[self run:@"Paths and byte formatting" block:^NSString *{
         return [self testPaths];
@@ -199,11 +230,30 @@ static NSString *STScratchDirectory(NSString *name)
     [self.server stop];
     self.server = nil;
 
+    STJournalFinish();
+
     return results;
+}
+
++ (nullable NSDictionary<NSString *, id> *)lastJournalEntry
+{
+    NSData *data = [NSData dataWithContentsOfFile:STJournalPath()];
+    if (data.length == 0) {
+        return nil;
+    }
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL];
+    return [json isKindOfClass:[NSDictionary class]] ? json : nil;
 }
 
 - (STTestResult *)run:(NSString *)name block:(NSString * (^)(void))block
 {
+    static NSUInteger counter = 0;
+    NSUInteger index = ++counter;
+
+    // Record before running: if this test takes the process down, the journal
+    // still names it, which is the whole point of the file.
+    STJournalRecord(@"running", name, index);
+
     STTestResult *result = [[STTestResult alloc] init];
     result.name = name;
     NSDate *started = [NSDate date];
@@ -220,6 +270,7 @@ static NSString *STScratchDirectory(NSString *name)
         result.status = STStatusFail;
     }
     result.duration = -[started timeIntervalSinceNow];
+    STJournalRecord(@"done", name, index);
     VLVLog(@"[self-test] %@: %@", name, result.detail);
     return result;
 }
@@ -1334,6 +1385,13 @@ static NSString *STCreateRuntimeFixture(NSString *name)
 - (NSString *)testBootContract
 {
     VLVEngine *sol = [VLVEngine engineWithIdentifier:@"sol"];
+#if !TARGET_OS_SIMULATOR
+    // The self-test must never launch a real Sim26Booter: it would take over
+    // launchd_sim on the running device. Only exercise the missing-helper path.
+    if (VLVFindBooterTool() != nil) {
+        return @"SKIP: a real sim26booter is installed, so the self-test will not launch it";
+    }
+#endif
     VLVSimulatorTarget *target = [self targetWithID:@"ios26" name:@"iOS 26" source:nil checksum:nil size:0];
     VLVDeviceProfile *profile = [self profileWithID:@"iPhone10,2" name:@"iPhone 8 Plus"];
     VLVSetupRecord *setup = [[VLVSetupRecord alloc] init];

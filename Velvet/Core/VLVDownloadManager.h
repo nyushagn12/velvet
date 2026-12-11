@@ -25,6 +25,12 @@ typedef void (^VLVDownloadCompletionHandler)(NSString *_Nullable payloadPath, NS
                       progress:(nullable VLVDownloadProgressHandler)progress
                     completion:(VLVDownloadCompletionHandler)completion;
 
+/// Same, but `sourceURL` overrides the catalog URL (a link the user pasted).
+- (BOOL)startDownloadForTarget:(VLVSimulatorTarget *)target
+                     sourceURL:(nullable NSString *)sourceURL
+                      progress:(nullable VLVDownloadProgressHandler)progress
+                    completion:(VLVDownloadCompletionHandler)completion;
+
 /// Cancels the active download, preserving resume data.
 - (void)cancel;
 

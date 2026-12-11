@@ -22,6 +22,11 @@ typedef NS_ENUM(NSInteger, STStatus) {
 
 + (void)runAllWithCompletion:(void (^)(NSArray<STTestResult *> *results))completion;
 
+/// The last run's journal entry: `name`, `index`, `state` (`running` or
+/// `finished`) and `pid`. Written before each test, so it still exists when a
+/// test takes the app down and the log never gets flushed.
++ (nullable NSDictionary<NSString *, id> *)lastJournalEntry;
+
 @end
 
 NS_ASSUME_NONNULL_END
