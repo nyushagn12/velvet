@@ -5,7 +5,6 @@
 #import <netinet/in.h>
 #import <sys/socket.h>
 #include <string.h>
-#include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
 

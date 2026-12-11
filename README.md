@@ -89,7 +89,11 @@ host-side half of that:
    reported as not ready.
 
 Supervisors stay resident after a successful boot; **Stop** (or a failed boot)
-signals the whole process group, not just the leader.
+signals the whole process group, not just the leader. A helper that outlives the
+grace period (shells defer `SIGTERM` until the child they are waiting on exits,
+and a supervisor may ignore it) is killed with `SIGKILL` after three seconds, so
+a stop always ends the tree. Velvet also counts the stop as done only once the
+helper's output pipe closes, which cannot happen while any descendant survives.
 
 None of the checks are simulated on device: a missing helper or an unbootable
 runtime fails with an actionable message. Velvet never reports a fake successful
@@ -142,8 +146,8 @@ Catalog entries live in `Resources/catalog.json`. Empty `url` disables
 ## Self-Test (Settings > Diagnostics)
 
 The app ships its own harness: **Settings > Diagnostics > Run Self-Test**. It
-runs 17 checks against the real Velvet sources and shows PASS/FAIL rows with a
-verdict header.
+runs 18 checks against the real Velvet sources and shows PASS/FAIL rows with a
+verdict header. The whole run takes about 12 seconds on a stock simulator.
 
 What it covers:
 
@@ -151,12 +155,15 @@ What it covers:
 | ----- | ------ |
 | Core | paths/byte formatting, SHA-256 known vectors + a streamed 8 MiB file, state store round-trip, process capture (including a non-empty child `PATH`) |
 | Archives | ZIP extraction (stored/deflate, symlinks, exec bits, non-ASCII), ZIP path traversal rejection |
-| Downloads | loopback HTTP download + checksum, checksum mismatch, cancellation + resume (asserts a `Range` request and the final hash) |
+| Downloads | loopback HTTP download + checksum, checksum mismatch, cancellation + resume (asserts a `Range` request and the final hash), stale resume blob whose partial file is gone (must be discarded instead of handed to CFNetwork) |
 | Engines | directory payload, ZIP payload, `.dmg` rejection, per-target gating |
-| Boot chain | runtime inspection (good, no `launchd_sim`, wrong platform, missing bundle), simulated device home (tree, bootstrap plist, stable UDID), boot lifecycle (ready helper, failing helper, helper that never reports readiness and must be stopped) |
+| Boot chain | runtime inspection (good, no `launchd_sim`, wrong platform, missing bundle), simulated device home (tree, bootstrap plist, stable UDID), boot lifecycle (ready helper that stays resident, failing helper with its exit status and last line, helper that never reports readiness and must be stopped and reaped) |
 
 Rows report the failure detail inline, and the on-device log
-(**Settings > Diagnostics > View Log**) keeps the full output.
+(**Settings > Diagnostics > View Log**) keeps the full output. Uncaught
+exceptions and fatal signals are appended to that log as `[crash]` entries
+(signal plus backtrace), so a failing run leaves a breadcrumb instead of a
+silent disappearance.
 
 ## What is verified where
 
