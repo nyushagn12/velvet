@@ -4,6 +4,7 @@
 #include <errno.h>
 #include <signal.h>
 #include <spawn.h>
+#include <string.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -364,20 +365,45 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     return _running && !self.terminating;
 }
 
+/// Signals the helper's whole process group. The group is created at spawn
+/// time, so it holds launchd_sim and everything it starts.
+- (void)signalGroup:(int)signalNumber label:(NSString *)label
+{
+    if (self.pid <= 0) {
+        return;
+    }
+    // Negative pid: the helpers fork services, and stopping one must stop them.
+    if (kill(-self.pid, signalNumber) != 0) {
+        VLVLog(@"Process: %@ to group %d failed (%s); signalling pid %d only.",
+               label, self.pid, strerror(errno), self.pid);
+        kill(self.pid, signalNumber);
+    } else {
+        VLVLog(@"Process: sent %@ to %@ (group %d).", label,
+               self.executable.lastPathComponent, self.pid);
+    }
+}
+
 - (void)terminate
 {
-    if (!self.running || self.pid <= 0) {
+    if (!_running || self.pid <= 0) {
         return;
     }
     self.terminating = YES;
-    // Negative pid: signal the whole process group created at spawn time, so
-    // helpers that fork services (launchd_sim and friends) die with it.
-    if (kill(-self.pid, SIGTERM) != 0) {
-        VLVLog(@"Process: signalling pid %d only (process group %d: errno %d).",
-               self.pid, self.pid, errno);
-        kill(self.pid, SIGTERM);
-    }
-    VLVLog(@"Process: sent SIGTERM to %@ (pid %d).", self.executable.lastPathComponent, self.pid);
+    [self signalGroup:SIGTERM label:@"SIGTERM"];
+
+    // A shell that is waiting on a child defers SIGTERM until that child exits,
+    // and a supervisor may ignore it for its own reasons. Force the issue.
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3 * NSEC_PER_SEC)),
+                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                       __strong typeof(weakSelf) self = weakSelf;
+                       if (self == nil || !self->_running) {
+                           return;
+                       }
+                       VLVLog(@"Process: %@ did not stop, killing it.",
+                              self.executable.lastPathComponent);
+                       [self signalGroup:SIGKILL label:@"SIGKILL"];
+                   });
 }
 
 @end
