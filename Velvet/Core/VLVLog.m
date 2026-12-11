@@ -137,6 +137,7 @@ void VLVLogInstallCrashLogger(void)
     NSString *path = VLVLogFile();
     snprintf(gCrashLogPath, sizeof(gCrashLogPath), "%s", path.fileSystemRepresentation ?: "");
 
+    VLVLog(@"Crash logger armed (pid %d, log %@).", getpid(), path);
     NSSetUncaughtExceptionHandler(&VLVLogUncaughtException);
     const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP };
     for (size_t index = 0; index < sizeof(signals) / sizeof(signals[0]); index++) {

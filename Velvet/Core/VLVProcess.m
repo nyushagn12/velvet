@@ -191,6 +191,7 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     process.pid = child;
     process.running = YES;
     process.completion = completion;
+    VLVLog(@"Process: started %@ as pid %d.", executable.lastPathComponent, child);
 
     int readFD = fds[0];
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
