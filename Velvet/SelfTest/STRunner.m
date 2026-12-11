@@ -144,6 +144,19 @@ static NSString *STScratchDirectory(NSString *name)
     NSMutableArray<STTestResult *> *results = [NSMutableArray array];
     self.suiteStarted = [NSDate date];
 
+    // DIAGNOSTIC: prove the app is alive until it is not, and whether the main
+    // thread is still servicing the queue.
+    dispatch_source_t beat = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+                                                    dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
+    dispatch_source_set_timer(beat, DISPATCH_TIME_NOW, 500ull * NSEC_PER_MSEC, 0);
+    dispatch_source_set_event_handler(beat, ^{
+        VLVLog(@"[beat] background %.1fs", -self.suiteStarted.timeIntervalSinceNow);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            VLVLog(@"[beat] main %.1fs", -self.suiteStarted.timeIntervalSinceNow);
+        });
+    });
+    dispatch_resume(beat);
+
     // DIAGNOSTIC: isolate which ingredient of the boot spawn kills the app.
     [results addObject:[self run:@"Spawn matrix" block:^NSString *{
         return [self testSpawnMatrix];
@@ -204,6 +217,7 @@ static NSString *STScratchDirectory(NSString *name)
         return [self testBootContract];
     }]];
 
+    dispatch_source_cancel(beat);
     [self.server stop];
     self.server = nil;
 
@@ -1238,7 +1252,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                                completion:^(int status, NSString *output) {
                                    VLVLog(@"[matrix] 1 exited %d", status);
                                }];
-    wait(@"step 1", one, 6);
+    wait(@"step 1", one, 4);
 
     VLVLog(@"[matrix] step 2: tmp script, no environment overrides");
     VLVProcess *two = [VLVProcess launch:script
@@ -1248,7 +1262,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                                completion:^(int status, NSString *output) {
                                    VLVLog(@"[matrix] 2 exited %d", status);
                                }];
-    wait(@"step 2", two, 6);
+    wait(@"step 2", two, 4);
 
     VLVLog(@"[matrix] step 3: tmp script with the device environment");
     VLVProcess *three = [VLVProcess launch:script
@@ -1261,7 +1275,7 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                                completion:^(int status, NSString *output) {
                                    VLVLog(@"[matrix] 3 exited %d", status);
                                }];
-    wait(@"step 3", three, 6);
+    wait(@"step 3", three, 4);
 
     VLVLog(@"[matrix] all steps survived");
     return nil;
