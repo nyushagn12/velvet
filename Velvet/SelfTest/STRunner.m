@@ -818,11 +818,12 @@ static NSString *STScratchDirectory(NSString *name)
         @"NSURLSessionResumeInfoLocalPath" : missing,
         @"NSURLSessionResumeByteRange" : @"0-1048575",
     };
-    NSData *blob = [NSPropertyListSerialization dataWithPropertyList:stale
-                                                              format:NSPropertyListBinaryFormat_v1_0
-                                                             options:0
-                                                               error:NULL];
-    if (![blob writeToFile:resumePath atomically:YES]) {
+    // Shape it like the real thing: current iOS resume data is a keyed archive,
+    // not a flat plist.
+    NSData *blob = [NSKeyedArchiver archivedDataWithRootObject:stale
+                                        requiringSecureCoding:NO
+                                                        error:NULL];
+    if (blob.length == 0 || ![blob writeToFile:resumePath atomically:YES]) {
         return @"could not write the stale resume blob";
     }
     [url writeToFile:metadataPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];

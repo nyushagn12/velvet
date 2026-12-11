@@ -206,6 +206,10 @@ static void STSleep(NSTimeInterval seconds)
         self.acceptCount = self.acceptCount + 1;
         int yes = 1;
         setsockopt(client, IPPROTO_TCP, TCP_NODELAY, &yes, sizeof(yes));
+        // The download under test is deliberately cancelled mid-transfer, so the
+        // peer closes a socket this handler is still writing to. Without this,
+        // `send` raises SIGPIPE and terminates the whole app.
+        setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
         @try {
             [self handleClient:client];
         } @catch (NSException *exception) {

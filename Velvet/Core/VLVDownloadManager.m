@@ -135,6 +135,42 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     return data;
 }
 
+/// Walks a decoded resume blob looking for the partial file it points at. The
+/// layout is not documented and differs between releases: older blobs are plain
+/// dictionaries, current ones are keyed archives, so search both shapes.
+static BOOL VLVFindResumeLocalPath(id node, NSString **foundPath)
+{
+    if ([node isKindOfClass:[NSDictionary class]]) {
+        for (id key in (NSDictionary *)node) {
+            if ([key isKindOfClass:[NSString class]] &&
+                ([key isEqualToString:@"NSURLSessionResumeInfoLocalPath"] ||
+                 [key isEqualToString:@"NSURLSessionResumeInfoTempFileName"])) {
+                id value = [(NSDictionary *)node objectForKey:key];
+                if ([value isKindOfClass:[NSString class]] && [value length] > 0) {
+                    *foundPath = value;
+                    return YES;
+                }
+                if ([value isKindOfClass:[NSURL class]] && [value isFileURL]) {
+                    *foundPath = [(NSURL *)value path];
+                    return YES;
+                }
+            }
+            if (VLVFindResumeLocalPath([(NSDictionary *)node objectForKey:key], foundPath)) {
+                return YES;
+            }
+        }
+        return NO;
+    }
+    if ([node isKindOfClass:[NSArray class]]) {
+        for (id value in (NSArray *)node) {
+            if (VLVFindResumeLocalPath(value, foundPath)) {
+                return YES;
+            }
+        }
+    }
+    return NO;
+}
+
 /// A resume blob points at the partially downloaded file. If that file is gone
 /// (app restart, temp cleanup, another download) the blob is unusable, and
 /// handing it to NSURLSession aborts the process inside CFNetwork.
@@ -144,19 +180,35 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
                                                          options:NSPropertyListImmutable
                                                           format:NULL
                                                            error:NULL];
-    if (![plist isKindOfClass:[NSDictionary class]]) {
-        return NO;
+    // Current blobs are keyed archives: a property list whose root only holds
+    // `$archiver`/`$objects`/`$top`. Their keys are not visible until unpacked.
+    BOOL archived = [plist isKindOfClass:[NSDictionary class]] &&
+                    [(NSDictionary *)plist objectForKey:@"$objects"] != nil;
+    if (archived || ![plist isKindOfClass:[NSDictionary class]]) {
+        NSSet *classes = [NSSet setWithObjects:[NSDictionary class], [NSMutableDictionary class],
+                                                [NSArray class], [NSMutableArray class], [NSString class],
+                                                [NSURL class], [NSNumber class], [NSData class], nil];
+        @try {
+            plist = [NSKeyedUnarchiver unarchivedObjectOfClasses:classes fromData:data error:NULL];
+        } @catch (NSException *exception) {
+            plist = nil;
+        }
     }
-    NSFileManager *fm = [NSFileManager defaultManager];
-    NSString *localPath = plist[@"NSURLSessionResumeInfoLocalPath"];
-    if ([localPath isKindOfClass:[NSString class]] && localPath.length > 0) {
-        return [fm fileExistsAtPath:localPath];
+    if (plist == nil) {
+        // Unreadable blob: let NSURLSession decide (the fallback below recovers).
+        return YES;
     }
-    NSString *tempName = plist[@"NSURLSessionResumeInfoTempFileName"];
-    if ([tempName isKindOfClass:[NSString class]] && tempName.length > 0) {
-        return [fm fileExistsAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+    NSString *localPath = nil;
+    if (!VLVFindResumeLocalPath(plist, &localPath) || localPath.length == 0) {
+        return YES;
     }
-    return YES;
+    if ([localPath hasPrefix:@"file://"]) {
+        localPath = [NSURL URLWithString:localPath].path ?: localPath;
+    }
+    if ([localPath rangeOfString:@"/"].location == NSNotFound) {
+        localPath = [NSTemporaryDirectory() stringByAppendingPathComponent:localPath];
+    }
+    return [[NSFileManager defaultManager] fileExistsAtPath:localPath];
 }
 
 - (void)discardResumeDataForTarget:(VLVSimulatorTarget *)target
@@ -239,13 +291,6 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     self.resumedFromData = resumeData.length > 0;
     if (self.resumedFromData) {
         VLVLog(@"Download: resuming previous attempt.");
-        NSDictionary *blob = [NSPropertyListSerialization propertyListWithData:resumeData
-                                                                      options:NSPropertyListImmutable
-                                                                       format:NULL
-                                                                        error:NULL];
-        VLVLog(@"Download: resume blob %lu bytes, keys %@.",
-               (unsigned long)resumeData.length, [blob.allKeys componentsJoinedByString:@","]);
-        VLVLog(@"Download: creating the resumed task.");
         @try {
             self.task = [self.session downloadTaskWithResumeData:resumeData];
         } @catch (NSException *exception) {
@@ -259,9 +304,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     if (self.task == nil) {
         self.task = [self.session downloadTaskWithURL:url];
     }
-    VLVLog(@"Download: task %@, resuming it.", self.task.taskDescription.length ? self.task.taskDescription : @"created");
     [self.task resume];
-    VLVLog(@"Download: task resume returned.");
     return YES;
 }
 
