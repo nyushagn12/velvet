@@ -24,6 +24,8 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 @property (nonatomic, copy, nullable) VLVDownloadCompletionHandler completionHandler;
 @property (nonatomic, strong, nullable) dispatch_source_t simulationTimer;
 @property (nonatomic) double simulatedFraction;
+/// YES while the current task was created from resume data.
+@property (nonatomic) BOOL resumedFromData;
 @end
 
 @implementation VLVDownloadManager
@@ -41,6 +43,28 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 - (BOOL)isDownloading
 {
     return self.activeTargetID != nil;
+}
+
+/// One session for the whole app. Dropping and invalidating a session deletes
+/// the partial file a resume blob depends on, which turns a later resume into a
+/// CFNetwork assertion. The `task != self.task` guards already discard callbacks
+/// from previous transfers.
+- (NSURLSession *)session
+{
+    if (_session == nil) {
+        NSURLSessionConfiguration *configuration =
+            [NSURLSessionConfiguration defaultSessionConfiguration];
+        configuration.timeoutIntervalForResource = 12 * 60 * 60;
+        configuration.timeoutIntervalForRequest = 60;
+        // Runtime payloads are multi-gigabyte and checksum-verified: never let a
+        // stale HTTP cache answer a download request.
+        configuration.requestCachePolicy = NSURLRequestReloadIgnoringCacheData;
+        configuration.URLCache = nil;
+        _session = [NSURLSession sessionWithConfiguration:configuration
+                                                 delegate:self
+                                            delegateQueue:nil];
+    }
+    return _session;
 }
 
 #pragma mark - Paths
@@ -100,11 +124,45 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     NSString *current = target.sourceURL ?: @"";
     if (recorded == nil || ![recorded isEqualToString:current]) {
         VLVLog(@"Download: discarding resume data for a different source.");
-        VLVRemoveItem(path, NULL);
-        VLVRemoveItem([self resumeMetadataPathForTarget:target], NULL);
+        [self discardResumeDataForTarget:target];
+        return nil;
+    }
+    if (![self resumeDataIsUsable:data]) {
+        VLVLog(@"Download: discarding resume data whose partial file is gone.");
+        [self discardResumeDataForTarget:target];
         return nil;
     }
     return data;
+}
+
+/// A resume blob points at the partially downloaded file. If that file is gone
+/// (app restart, temp cleanup, another download) the blob is unusable, and
+/// handing it to NSURLSession aborts the process inside CFNetwork.
+- (BOOL)resumeDataIsUsable:(NSData *)data
+{
+    id plist = [NSPropertyListSerialization propertyListWithData:data
+                                                         options:NSPropertyListImmutable
+                                                          format:NULL
+                                                           error:NULL];
+    if (![plist isKindOfClass:[NSDictionary class]]) {
+        return NO;
+    }
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSString *localPath = plist[@"NSURLSessionResumeInfoLocalPath"];
+    if ([localPath isKindOfClass:[NSString class]] && localPath.length > 0) {
+        return [fm fileExistsAtPath:localPath];
+    }
+    NSString *tempName = plist[@"NSURLSessionResumeInfoTempFileName"];
+    if ([tempName isKindOfClass:[NSString class]] && tempName.length > 0) {
+        return [fm fileExistsAtPath:[NSTemporaryDirectory() stringByAppendingPathComponent:tempName]];
+    }
+    return YES;
+}
+
+- (void)discardResumeDataForTarget:(VLVSimulatorTarget *)target
+{
+    VLVRemoveItem([self resumeDataPathForTarget:target], NULL);
+    VLVRemoveItem([self resumeMetadataPathForTarget:target], NULL);
 }
 
 - (void)storeResumeData:(nullable NSData *)data forTarget:(VLVSimulatorTarget *)target
@@ -177,20 +235,21 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
         return YES;
     }
 
-    NSURLSessionConfiguration *configuration = [NSURLSessionConfiguration defaultSessionConfiguration];
-    configuration.timeoutIntervalForResource = 12 * 60 * 60;
-    configuration.timeoutIntervalForRequest = 60;
-    // Runtime payloads are multi-gigabyte and checksum-verified: never let a
-    // stale HTTP cache answer a download request.
-    configuration.requestCachePolicy = NSURLRequestReloadIgnoringCacheData;
-    configuration.URLCache = nil;
-    self.session = [NSURLSession sessionWithConfiguration:configuration delegate:self delegateQueue:nil];
-
     NSData *resumeData = [self resumeDataForTarget:target];
-    if (resumeData.length > 0) {
+    self.resumedFromData = resumeData.length > 0;
+    if (self.resumedFromData) {
         VLVLog(@"Download: resuming previous attempt.");
-        self.task = [self.session downloadTaskWithResumeData:resumeData];
-    } else {
+        @try {
+            self.task = [self.session downloadTaskWithResumeData:resumeData];
+        } @catch (NSException *exception) {
+            VLVLog(@"Download: resume data was rejected (%@); starting over.",
+                   exception.reason ?: exception.name);
+            [self discardResumeDataForTarget:target];
+            self.resumedFromData = NO;
+            self.task = nil;
+        }
+    }
+    if (self.task == nil) {
         self.task = [self.session downloadTaskWithURL:url];
     }
     [self.task resume];
@@ -241,12 +300,7 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     self.activeTargetID = nil;
     self.activeTarget = nil;
     self.task = nil;
-
-    // Drop the finished session (and its connection pool) so a later download
-    // can never inherit a stale pooled connection or a late callback.
-    NSURLSession *session = self.session;
-    self.session = nil;
-    [session invalidateAndCancel];
+    self.resumedFromData = NO;
 
     if (completion) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -381,6 +435,25 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
 
     if ([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled) {
         return; // cancelByProducingResumeData already reported the cancellation.
+    }
+
+    // A resume blob the system cannot actually use fails before any byte
+    // arrives. Discard it and download once from scratch.
+    if (self.resumedFromData && task.countOfBytesReceived == 0 && self.activeTarget != nil) {
+        VLVSimulatorTarget *target = self.activeTarget;
+        VLVDownloadProgressHandler progress = self.progressHandler;
+        VLVDownloadCompletionHandler completion = self.completionHandler;
+        VLVLog(@"Download: resume failed (%@); downloading from scratch.",
+               error.localizedDescription);
+        self.resumedFromData = NO;
+        self.task = nil;
+        self.activeTargetID = nil;
+        self.activeTarget = nil;
+        self.progressHandler = nil;
+        self.completionHandler = nil;
+        [self discardResumeDataForTarget:target];
+        [self startDownloadForTarget:target progress:progress completion:completion];
+        return;
     }
 
     NSData *resumeData = error.userInfo[NSURLSessionDownloadTaskResumeData];

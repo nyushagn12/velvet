@@ -169,6 +169,9 @@ static NSString *STScratchDirectory(NSString *name)
     [results addObject:[self run:@"HTTP download resume" block:^NSString *{
         return [self testDownloadResume];
     }]];
+    [results addObject:[self run:@"Stale resume data is ignored" block:^NSString *{
+        return [self testResumeDataGuard];
+    }]];
     [results addObject:[self run:@"Engine prepares directory payload" block:^NSString *{
         return [self testEngineDirectory];
     }]];
@@ -783,6 +786,62 @@ static NSString *STScratchDirectory(NSString *name)
                         @"resumed payload hash %@", hash ?: @"(missing)");
     VLVRemoveItem(payload, NULL);
     VLVRemoveItem(resumeFile, NULL);
+    return failure;
+}
+
+
+- (NSString *)testResumeDataGuard
+{
+    NSError *serverError = nil;
+    if (![self startServerServingResources:&serverError]) {
+        return [NSString stringWithFormat:@"loopback server did not start: %@",
+                                          serverError.localizedDescription ?: @"unknown"];
+    }
+
+    NSString *identifier = [STTargetPrefix stringByAppendingString:@"resumeguard"];
+    [self clearArtifactsForTargetID:identifier];
+    NSString *url = [[self.server.baseURLString stringByAppendingString:@"/stream.bin"] copy];
+    VLVSimulatorTarget *target = [self targetWithID:identifier
+                                               name:@"Self-test resume guard"
+                                             source:url
+                                           checksum:STStreamSHA256()
+                                               size:(long long)STStreamFixture().length];
+
+    // A resume blob whose partial file is gone must never reach NSURLSession:
+    // CFNetwork aborts the process when the referenced file is missing.
+    NSString *resumePath = [VLVImagesDirectory() stringByAppendingPathComponent:
+                            [NSString stringWithFormat:@"%@.resume", identifier]];
+    NSString *metadataPath = [resumePath stringByAppendingString:@".source"];
+    NSString *missing = [VLVImagesDirectory() stringByAppendingPathComponent:@"gone-partial.tmp"];
+    NSDictionary *stale = @{
+        @"NSURLSessionDownloadURL" : url,
+        @"NSURLSessionResumeInfoLocalPath" : missing,
+        @"NSURLSessionResumeByteRange" : @"0-1048575",
+    };
+    NSData *blob = [NSPropertyListSerialization dataWithPropertyList:stale
+                                                              format:NSPropertyListBinaryFormat_v1_0
+                                                             options:0
+                                                               error:NULL];
+    if (![blob writeToFile:resumePath atomically:YES]) {
+        return @"could not write the stale resume blob";
+    }
+    [url writeToFile:metadataPath atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+
+    NSString *failure = [self waitForDownloadOfTarget:target progress:nil];
+    if (failure) {
+        return failure;
+    }
+    NSString *payload = [[VLVDownloadManager shared] existingPayloadPathForTarget:target];
+    NSString *hash = payload ? [VLVSHA256 hashOfFileAtPath:payload] : nil;
+    VLVRemoveItem(payload, NULL);
+    if (![hash isEqualToString:STStreamSHA256()]) {
+        return [NSString stringWithFormat:@"the fresh download was corrupted (%@)",
+                                          hash ?: @"(missing)"];
+    }
+    failure = STFailure(![[NSFileManager defaultManager] fileExistsAtPath:resumePath],
+                        @"the unusable resume blob was kept");
+    VLVRemoveItem(resumePath, NULL);
+    VLVRemoveItem(metadataPath, NULL);
     return failure;
 }
 
