@@ -19,4 +19,8 @@ FOUNDATION_EXPORT NSString *VLVLogFileContents(void);
 
 FOUNDATION_EXPORT void VLVLogClear(void);
 
+/// Records uncaught exceptions and fatal signals in the app log before the
+/// process dies, so a crash leaves a breadcrumb the user can paste.
+FOUNDATION_EXPORT void VLVLogInstallCrashLogger(void);
+
 NS_ASSUME_NONNULL_END

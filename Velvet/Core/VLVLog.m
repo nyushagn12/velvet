@@ -1,5 +1,10 @@
 #import "VLVLog.h"
 #import "VLVPaths.h"
+#include <execinfo.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <string.h>
+#include <unistd.h>
 
 NSString *const VLVLogDidChangeNotification = @"VLVLogDidChangeNotification";
 
@@ -82,6 +87,66 @@ void VLVLogRaw(NSString *line)
         return;
     }
     VLVLogAppend(line);
+}
+
+/// The on-disk log path, captured once so the signal handler never allocates.
+static char gCrashLogPath[1024];
+
+static void VLVWriteCrashText(const char *text)
+{
+    int fd = open(gCrashLogPath, O_WRONLY | O_APPEND | O_CREAT, 0644);
+    if (fd < 0) {
+        return;
+    }
+    write(fd, text, strlen(text));
+    close(fd);
+}
+
+static void VLVCrashSignalHandler(int number)
+{
+    char header[96];
+    snprintf(header, sizeof(header), "\n[crash] fatal signal %d\n", number);
+    VLVWriteCrashText(header);
+
+    // Async-signal-safe: backtrace_symbols_fd writes straight to the fd.
+    void *frames[64];
+    int count = backtrace(frames, 64);
+    int fd = open(gCrashLogPath, O_WRONLY | O_APPEND);
+    if (fd >= 0) {
+        backtrace_symbols_fd(frames, count, fd);
+        close(fd);
+    }
+
+    signal(number, SIG_DFL);
+    raise(number);
+}
+
+static void VLVLogUncaughtException(NSException *exception)
+{
+    NSString *text = [NSString stringWithFormat:
+        @"\n[crash] uncaught %@: %@\n%@\n",
+        exception.name ?: @"exception",
+        exception.reason ?: @"(no reason)",
+        [exception.callStackSymbols componentsJoinedByString:@"\n"]];
+    VLVWriteCrashText(text.UTF8String);
+}
+
+void VLVLogInstallCrashLogger(void)
+{
+    VLVLogSetup();
+    NSString *path = VLVLogFile();
+    snprintf(gCrashLogPath, sizeof(gCrashLogPath), "%s", path.fileSystemRepresentation ?: "");
+
+    NSSetUncaughtExceptionHandler(&VLVLogUncaughtException);
+    const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGTRAP };
+    for (size_t index = 0; index < sizeof(signals) / sizeof(signals[0]); index++) {
+        struct sigaction action;
+        memset(&action, 0, sizeof(action));
+        action.sa_handler = VLVCrashSignalHandler;
+        sigemptyset(&action.sa_mask);
+        action.sa_flags = SA_RESETHAND;
+        sigaction(signals[index], &action, NULL);
+    }
 }
 
 NSArray<NSString *> *VLVLogSnapshot(void)
