@@ -144,9 +144,9 @@ static NSString *STScratchDirectory(NSString *name)
     NSMutableArray<STTestResult *> *results = [NSMutableArray array];
     self.suiteStarted = [NSDate date];
 
-    // DIAGNOSTIC: the boot chain runs first so a death can be attributed to it.
-    [results addObject:[self run:@"Boot chain lifecycle" block:^NSString *{
-        return [self testBootChain];
+    // DIAGNOSTIC: isolate which ingredient of the boot spawn kills the app.
+    [results addObject:[self run:@"Spawn matrix" block:^NSString *{
+        return [self testSpawnMatrix];
     }]];
 
     [results addObject:[self run:@"Paths and byte formatting" block:^NSString *{
@@ -1209,6 +1209,62 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                                                   targetVersion:@"26.0"];
     return STFailure(![other.udid isEqualToString:home.udid],
                      @"two different setups share a device UDID");
+}
+
+
+- (NSString *)testSpawnMatrix
+{
+    NSString *helpers = STScratchDirectory(@"matrix-helpers");
+    NSString *script = [helpers stringByAppendingPathComponent:@"slow-helper"];
+    if (!STWriteExecutable(script,
+                           @"#!/bin/sh\n"
+                            "echo 'matrix: hello'\n"
+                            "/bin/sleep 20\n")) {
+        return @"could not write the helper";
+    }
+
+    void (^wait)(NSString *, VLVProcess *, NSTimeInterval) = ^(NSString *label, VLVProcess *process, NSTimeInterval seconds) {
+        VLVLog(@"[matrix] %@ launched pid %d", label, process.pid);
+        [NSThread sleepForTimeInterval:seconds];
+        VLVLog(@"[matrix] %@ survived %.0fs (running=%d)", label, seconds, process.isRunning);
+        [process terminate];
+    };
+
+    VLVLog(@"[matrix] step 1: /bin/sh -c with a line handler");
+    VLVProcess *one = [VLVProcess launch:@"/bin/sh"
+                                arguments:@[ @"-c", @"echo matrix-one; sleep 20" ]
+                              environment:nil
+                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 1: %@", line); }
+                               completion:^(int status, NSString *output) {
+                                   VLVLog(@"[matrix] 1 exited %d", status);
+                               }];
+    wait(@"step 1", one, 6);
+
+    VLVLog(@"[matrix] step 2: tmp script, no environment overrides");
+    VLVProcess *two = [VLVProcess launch:script
+                                arguments:@[]
+                              environment:nil
+                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 2: %@", line); }
+                               completion:^(int status, NSString *output) {
+                                   VLVLog(@"[matrix] 2 exited %d", status);
+                               }];
+    wait(@"step 2", two, 6);
+
+    VLVLog(@"[matrix] step 3: tmp script with the device environment");
+    VLVProcess *three = [VLVProcess launch:script
+                                arguments:@[ @"--runtime", @"/tmp/x" ]
+                              environment:@{ @"SIMULATOR_UDID" : @"ABCD-1234",
+                                             @"SIMULATOR_MODEL_IDENTIFIER" : @"iPhone10,2",
+                                             @"SIMULATOR_ROOT" : @"/tmp/root",
+                                             @"SIMULATOR_DATA_DIRECTORY" : @"/tmp/data" }
+                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 3: %@", line); }
+                               completion:^(int status, NSString *output) {
+                                   VLVLog(@"[matrix] 3 exited %d", status);
+                               }];
+    wait(@"step 3", three, 6);
+
+    VLVLog(@"[matrix] all steps survived");
+    return nil;
 }
 
 - (NSString *)testBootChain
