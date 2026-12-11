@@ -239,6 +239,13 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     self.resumedFromData = resumeData.length > 0;
     if (self.resumedFromData) {
         VLVLog(@"Download: resuming previous attempt.");
+        NSDictionary *blob = [NSPropertyListSerialization propertyListWithData:resumeData
+                                                                      options:NSPropertyListImmutable
+                                                                       format:NULL
+                                                                        error:NULL];
+        VLVLog(@"Download: resume blob %lu bytes, keys %@.",
+               (unsigned long)resumeData.length, [blob.allKeys componentsJoinedByString:@","]);
+        VLVLog(@"Download: creating the resumed task.");
         @try {
             self.task = [self.session downloadTaskWithResumeData:resumeData];
         } @catch (NSException *exception) {
@@ -252,7 +259,9 @@ typedef NS_ENUM(NSInteger, VLVDownloadErrorCode) {
     if (self.task == nil) {
         self.task = [self.session downloadTaskWithURL:url];
     }
+    VLVLog(@"Download: task %@, resuming it.", self.task.taskDescription.length ? self.task.taskDescription : @"created");
     [self.task resume];
+    VLVLog(@"Download: task resume returned.");
     return YES;
 }
 
