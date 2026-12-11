@@ -199,7 +199,7 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
                 cell.detailTextLabel.text = @"Hxrizxn";
             } else {
                 cell.textLabel.text = @"Source";
-                cell.detailTextLabel.text = @"github.com/hxrizxn/velvet";
+                cell.detailTextLabel.text = @"github.com/nyushagn12/velvet";
                 cell.selectionStyle = UITableViewCellSelectionStyleDefault;
             }
             cell.detailTextLabel.textColor = [VLVTheme secondaryText];
@@ -239,7 +239,7 @@ typedef NS_ENUM(NSInteger, VLVSettingsSection) {
     }
 
     if (indexPath.section == VLVSettingsSectionAbout && indexPath.row == 2) {
-        NSURL *url = [NSURL URLWithString:@"https://github.com/hxrizxn/velvet"];
+        NSURL *url = [NSURL URLWithString:@"https://github.com/nyushagn12/velvet"];
         if (url != nil) {
             [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
         }
