@@ -123,6 +123,7 @@ static NSString *STScratchDirectory(NSString *name)
 
 @interface STRunner ()
 @property (nonatomic, strong) STHTTPServer *server;
+@property (nonatomic, strong) NSDate *suiteStarted;
 @end
 
 @implementation STRunner
@@ -141,6 +142,12 @@ static NSString *STScratchDirectory(NSString *name)
 - (NSArray<STTestResult *> *)runAll
 {
     NSMutableArray<STTestResult *> *results = [NSMutableArray array];
+    self.suiteStarted = [NSDate date];
+
+    // DIAGNOSTIC: the boot chain runs first so a death can be attributed to it.
+    [results addObject:[self run:@"Boot chain lifecycle" block:^NSString *{
+        return [self testBootChain];
+    }]];
 
     [results addObject:[self run:@"Paths and byte formatting" block:^NSString *{
         return [self testPaths];
@@ -222,6 +229,7 @@ static NSString *STScratchDirectory(NSString *name)
     }
     result.duration = -[started timeIntervalSinceNow];
     VLVLog(@"[self-test] %@: %@", name, result.detail);
+    VLVLog(@"[self-test] elapsed %.2fs", -self.suiteStarted.timeIntervalSinceNow);
     return result;
 }
 
