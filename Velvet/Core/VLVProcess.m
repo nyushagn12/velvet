@@ -345,7 +345,9 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 
 - (BOOL)waitWithTimeout:(NSTimeInterval)timeout
 {
-    if (!self.running) {
+    // `self.running` goes through isRunning, which reports NO as soon as a stop
+    // is requested; this wait is about the OS process actually being gone.
+    if (!_running) {
         return YES;
     }
     dispatch_time_t deadline =

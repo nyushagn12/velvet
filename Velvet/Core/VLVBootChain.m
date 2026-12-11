@@ -127,6 +127,12 @@ static NSError *VLVChainError(VLVBootChainErrorCode code, NSString *message)
     return self.process.pid;
 }
 
+- (BOOL)waitForHelperExitWithTimeout:(NSTimeInterval)timeout
+{
+    VLVProcess *process = self.process;
+    return process == nil || [process waitWithTimeout:timeout];
+}
+
 - (void)reportProgress:(VLVBootPhase)phase message:(NSString *)message
 {
     VLVLog(@"Boot: %@", message);

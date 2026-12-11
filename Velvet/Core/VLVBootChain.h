@@ -68,6 +68,10 @@ typedef void (^VLVBootProgress)(VLVBootPhase phase, NSString *message);
 /// PID of the helper process (the booted system's supervisor). 0 before launch.
 @property (nonatomic, readonly) pid_t processIdentifier;
 
+/// Waits until the helper and everything it spawned are gone (its output pipe
+/// closes and the leader is reaped). YES when the tree is gone before `timeout`.
+- (BOOL)waitForHelperExitWithTimeout:(NSTimeInterval)timeout;
+
 /// Marker used by the helper: a line containing `VELVET_BOOT_READY`, or a
 /// SpringBoard line reporting that it is up.
 + (BOOL)lineReportsSystemReady:(NSString *)line;

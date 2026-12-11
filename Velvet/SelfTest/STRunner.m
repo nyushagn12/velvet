@@ -1257,6 +1257,10 @@ static NSString *STCreateRuntimeFixture(NSString *name)
     }
     failure = STFailure(chain.running, @"the helper should still be supervising");
     [chain stop];
+    if (failure == nil) {
+        failure = STFailure([chain waitForHelperExitWithTimeout:5],
+                            @"the stopped helper kept the boot pipe open");
+    }
     if (failure) {
         return failure;
     }
@@ -1321,16 +1325,11 @@ static NSString *STCreateRuntimeFixture(NSString *name)
     if (failure) {
         return failure;
     }
-    // The leader and every process in its group must be gone, not just hidden
-    // behind the chain's state: a surviving `sleep` would keep the pipe open.
-    pid_t helperPid = hangingChain.processIdentifier;
-    for (NSUInteger attempt = 0; attempt < 60; attempt++) {
-        if (kill(helperPid, 0) != 0 && kill(-helperPid, 0) != 0) {
-            return nil;
-        }
-        usleep(50 * 1000);
-    }
-    return [NSString stringWithFormat:@"helper pid %d (or its group) survived the stop", helperPid];
+    // `running` only reflects the app's view. The pipe stays open while any
+    // descendant survives, so a closed pipe means the whole tree is gone.
+    return STFailure([hangingChain waitForHelperExitWithTimeout:5],
+                     @"helper pid %d kept the boot pipe open after the stop",
+                     hangingChain.processIdentifier);
 }
 
 - (NSString *)testBootContract
