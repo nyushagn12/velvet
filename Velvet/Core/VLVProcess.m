@@ -71,13 +71,29 @@ static char **VLVChildEnvironmentWithOverrides(NSDictionary<NSString *, NSString
         }
     }
     if (!hasPath) {
-        // Apps launched from SpringBoard inherit a minimal environment. Helpers
-        // shell out (and launchd_sim resolves siblings by name), so guarantee a
-        // usable PATH instead of letting `sh` fail with "command not found".
+        // Apps launched from SpringBoard inherit a minimal environment, and the
+        // PATH they do get may not resolve `sleep`, `ldid`, or anything the
+        // helper shells out to. Prepend the rootless and system locations.
         NSString *path = [NSString stringWithFormat:@"%@:/usr/bin:/bin:/usr/sbin:/sbin",
                                                     VLVJBPath(@"usr/bin")];
         NSString *pair = [NSString stringWithFormat:@"PATH=%@", path];
         merged[kept++] = strdup(pair.UTF8String);
+    } else {
+        // A PATH that is present can still be useless (an app launched by
+        // SpringBoard may only carry its bundle path). Always lead with the
+        // directories that matter, keeping the inherited value afterwards.
+        for (size_t index = 0; index < kept; index++) {
+            NSString *entry = [NSString stringWithUTF8String:merged[index]] ?: @"";
+            if (![entry hasPrefix:@"PATH="]) {
+                continue;
+            }
+            NSString *path = [NSString stringWithFormat:@"%@:/usr/bin:/bin:/usr/sbin:/sbin:%@",
+                                                        VLVJBPath(@"usr/bin"),
+                                                        [entry substringFromIndex:5]];
+            free(merged[index]);
+            merged[index] = strdup(path.UTF8String);
+            break;
+        }
     }
     merged[kept] = NULL;
     return merged;
@@ -149,9 +165,13 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     posix_spawn_file_actions_addclose(&actions, fds[0]);
     posix_spawn_file_actions_addclose(&actions, fds[1]);
 
-    // DIAGNOSTIC: no process group.
+    // Put the child in its own process group: a supervisor helper spawns
+    // launchd_sim and its services, and stopping the supervisor must stop the
+    // whole tree, not just the leader (whose children keep the pipe open).
     posix_spawnattr_t attributes;
     posix_spawnattr_init(&attributes);
+    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
+    posix_spawnattr_setpgroup(&attributes, 0);
 
     NSMutableArray<NSString *> *argvStrings = [NSMutableArray arrayWithObject:executable.lastPathComponent];
     [argvStrings addObjectsFromArray:arguments ?: @[]];
@@ -337,7 +357,9 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 {
     // After a stop request the process is done as far as the app is concerned;
     // reaping happens on the I/O thread once every descendant closes the pipe.
-    return self.running && !self.terminating;
+    // NOTE: the property's getter *is* isRunning, so `self.running` here would
+    // recurse forever; read the ivar.
+    return _running && !self.terminating;
 }
 
 - (void)terminate

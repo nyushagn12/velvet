@@ -247,7 +247,6 @@ static NSError *VLVChainError(VLVBootChainErrorCode code, NSString *message)
                                                                               : @"the system"]];
     NSDate *deadline = [started dateByAddingTimeInterval:self.readinessTimeout];
     BOOL ready = NO;
-    NSTimeInterval lastNote = 0;
     for (;;) {
         if (dispatch_semaphore_wait(self.readySignal,
                                     dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) == 0) {
@@ -256,13 +255,6 @@ static NSError *VLVChainError(VLVBootChainErrorCode code, NSString *message)
         }
         if (!self.process.isRunning) {
             break;
-        }
-        NSTimeInterval waited = -[started timeIntervalSinceNow];
-        if (waited - lastNote >= 5) {
-            lastNote = waited;
-            VLVLog(@"Boot: still waiting for %@ (%ds); helper pid %d is running.",
-                   self.targetName.length > 0 ? self.targetName : @"the system",
-                   (int)waited, self.process.pid);
         }
         if ([[NSDate date] compare:deadline] != NSOrderedAscending) {
             break;

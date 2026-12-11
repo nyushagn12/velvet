@@ -123,7 +123,6 @@ static NSString *STScratchDirectory(NSString *name)
 
 @interface STRunner ()
 @property (nonatomic, strong) STHTTPServer *server;
-@property (nonatomic, strong) NSDate *suiteStarted;
 @end
 
 @implementation STRunner
@@ -142,31 +141,6 @@ static NSString *STScratchDirectory(NSString *name)
 - (NSArray<STTestResult *> *)runAll
 {
     NSMutableArray<STTestResult *> *results = [NSMutableArray array];
-    self.suiteStarted = [NSDate date];
-
-    // DIAGNOSTIC: prove the app is alive until it is not, and whether the main
-    // thread is still servicing the queue.
-    dispatch_source_t beat = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
-                                                    dispatch_get_global_queue(QOS_CLASS_UTILITY, 0));
-    dispatch_source_set_timer(beat, DISPATCH_TIME_NOW, 500ull * NSEC_PER_MSEC, 0);
-    dispatch_source_set_event_handler(beat, ^{
-        VLVLog(@"[beat] background %.1fs", -self.suiteStarted.timeIntervalSinceNow);
-        dispatch_async(dispatch_get_main_queue(), ^{
-            VLVLog(@"[beat] main %.1fs", -self.suiteStarted.timeIntervalSinceNow);
-        });
-    });
-    dispatch_resume(beat);
-
-    // DIAGNOSTIC: idle with no child process at all.
-    [results addObject:[self run:@"Idle probe" block:^NSString *{
-        VLVLog(@"[idle] start, no child process");
-        [NSThread sleepForTimeInterval:8];
-        VLVLog(@"[idle] done");
-        return nil;
-    }]];
-    [results addObject:[self run:@"Spawn matrix" block:^NSString *{
-        return [self testSpawnMatrix];
-    }]];
 
     [results addObject:[self run:@"Paths and byte formatting" block:^NSString *{
         return [self testPaths];
@@ -223,7 +197,6 @@ static NSString *STScratchDirectory(NSString *name)
         return [self testBootContract];
     }]];
 
-    dispatch_source_cancel(beat);
     [self.server stop];
     self.server = nil;
 
@@ -249,7 +222,6 @@ static NSString *STScratchDirectory(NSString *name)
     }
     result.duration = -[started timeIntervalSinceNow];
     VLVLog(@"[self-test] %@: %@", name, result.detail);
-    VLVLog(@"[self-test] elapsed %.2fs", -self.suiteStarted.timeIntervalSinceNow);
     return result;
 }
 
@@ -1231,61 +1203,6 @@ static NSString *STCreateRuntimeFixture(NSString *name)
                      @"two different setups share a device UDID");
 }
 
-
-- (NSString *)testSpawnMatrix
-{
-    NSString *helpers = STScratchDirectory(@"matrix-helpers");
-    NSString *script = [helpers stringByAppendingPathComponent:@"slow-helper"];
-    if (!STWriteExecutable(script,
-                           @"#!/bin/sh\n"
-                            "echo 'matrix: hello'\n"
-                            "/bin/sleep 20\n")) {
-        return @"could not write the helper";
-    }
-
-    void (^wait)(NSString *, VLVProcess *, NSTimeInterval) = ^(NSString *label, VLVProcess *process, NSTimeInterval seconds) {
-        VLVLog(@"[matrix] %@ launched pid %d", label, process.pid);
-        [NSThread sleepForTimeInterval:seconds];
-        VLVLog(@"[matrix] %@ survived %.0fs (running=%d)", label, seconds, process.isRunning);
-        [process terminate];
-    };
-
-    VLVLog(@"[matrix] step 1: /bin/sh -c with a line handler");
-    VLVProcess *one = [VLVProcess launch:@"/bin/sh"
-                                arguments:@[ @"-c", @"echo matrix-one; sleep 20" ]
-                              environment:nil
-                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 1: %@", line); }
-                               completion:^(int status, NSString *output) {
-                                   VLVLog(@"[matrix] 1 exited %d", status);
-                               }];
-    wait(@"step 1", one, 4);
-
-    VLVLog(@"[matrix] step 2: tmp script, no environment overrides");
-    VLVProcess *two = [VLVProcess launch:script
-                                arguments:@[]
-                              environment:nil
-                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 2: %@", line); }
-                               completion:^(int status, NSString *output) {
-                                   VLVLog(@"[matrix] 2 exited %d", status);
-                               }];
-    wait(@"step 2", two, 4);
-
-    VLVLog(@"[matrix] step 3: tmp script with the device environment");
-    VLVProcess *three = [VLVProcess launch:script
-                                arguments:@[ @"--runtime", @"/tmp/x" ]
-                              environment:@{ @"SIMULATOR_UDID" : @"ABCD-1234",
-                                             @"SIMULATOR_MODEL_IDENTIFIER" : @"iPhone10,2",
-                                             @"SIMULATOR_ROOT" : @"/tmp/root",
-                                             @"SIMULATOR_DATA_DIRECTORY" : @"/tmp/data" }
-                              lineHandler:^(NSString *line) { VLVLog(@"[matrix] 3: %@", line); }
-                               completion:^(int status, NSString *output) {
-                                   VLVLog(@"[matrix] 3 exited %d", status);
-                               }];
-    wait(@"step 3", three, 4);
-
-    VLVLog(@"[matrix] all steps survived");
-    return nil;
-}
 
 - (NSString *)testBootChain
 {
