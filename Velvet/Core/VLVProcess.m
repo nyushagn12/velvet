@@ -149,13 +149,9 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     posix_spawn_file_actions_addclose(&actions, fds[0]);
     posix_spawn_file_actions_addclose(&actions, fds[1]);
 
-    // Put the child in its own process group: a supervisor helper spawns
-    // launchd_sim and its services, and stopping the supervisor must stop the
-    // whole tree, not just the leader (whose children keep the pipe open).
+    // DIAGNOSTIC: no process group.
     posix_spawnattr_t attributes;
     posix_spawnattr_init(&attributes);
-    posix_spawnattr_setflags(&attributes, POSIX_SPAWN_SETPGROUP);
-    posix_spawnattr_setpgroup(&attributes, 0);
 
     NSMutableArray<NSString *> *argvStrings = [NSMutableArray arrayWithObject:executable.lastPathComponent];
     [argvStrings addObjectsFromArray:arguments ?: @[]];
