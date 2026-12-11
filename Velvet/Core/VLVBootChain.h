@@ -65,6 +65,9 @@ typedef void (^VLVBootProgress)(VLVBootPhase phase, NSString *message);
 /// YES when the helper is still running as supervisor.
 @property (nonatomic, readonly) BOOL running;
 
+/// PID of the helper process (the booted system's supervisor). 0 before launch.
+@property (nonatomic, readonly) pid_t processIdentifier;
+
 /// Marker used by the helper: a line containing `VELVET_BOOT_READY`, or a
 /// SpringBoard line reporting that it is up.
 + (BOOL)lineReportsSystemReady:(NSString *)line;

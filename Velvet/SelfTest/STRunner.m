@@ -5,6 +5,7 @@
 #import <netinet/in.h>
 #import <sys/socket.h>
 #include <string.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -1255,7 +1256,20 @@ static NSString *STCreateRuntimeFixture(NSString *name)
     for (NSUInteger attempt = 0; attempt < 60 && hangingChain.running; attempt++) {
         usleep(50 * 1000);
     }
-    return STFailure(!hangingChain.running, @"the timed-out helper was left running");
+    failure = STFailure(!hangingChain.running, @"the timed-out helper was left running");
+    if (failure) {
+        return failure;
+    }
+    // The leader and every process in its group must be gone, not just hidden
+    // behind the chain's state: a surviving `sleep` would keep the pipe open.
+    pid_t helperPid = hangingChain.processIdentifier;
+    for (NSUInteger attempt = 0; attempt < 60; attempt++) {
+        if (kill(helperPid, 0) != 0 && kill(-helperPid, 0) != 0) {
+            return nil;
+        }
+        usleep(50 * 1000);
+    }
+    return [NSString stringWithFormat:@"helper pid %d (or its group) survived the stop", helperPid];
 }
 
 - (NSString *)testBootContract

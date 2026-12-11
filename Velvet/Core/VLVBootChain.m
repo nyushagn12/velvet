@@ -122,6 +122,11 @@ static NSError *VLVChainError(VLVBootChainErrorCode code, NSString *message)
     return self.process.isRunning;
 }
 
+- (pid_t)processIdentifier
+{
+    return self.process.pid;
+}
+
 - (void)reportProgress:(VLVBootPhase)phase message:(NSString *)message
 {
     VLVLog(@"Boot: %@", message);

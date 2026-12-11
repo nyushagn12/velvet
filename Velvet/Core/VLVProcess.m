@@ -101,6 +101,7 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
 @property (nonatomic, readwrite, getter=isRunning) BOOL running;
 @property (nonatomic, copy, readwrite) NSString *executable;
 @property (nonatomic, copy) VLVProcessCompletion completion;
+@property (nonatomic) BOOL terminating;
 @property (nonatomic, copy, nullable) VLVProcessLineHandler lineHandler;
 @property (nonatomic, strong) dispatch_semaphore_t exitSemaphore;
 @end
@@ -335,14 +336,27 @@ static const NSUInteger VLVProcessOutputLimit = 256 * 1024;
     return dispatch_semaphore_wait(self.exitSemaphore, deadline) == 0;
 }
 
+- (BOOL)isRunning
+{
+    // After a stop request the process is done as far as the app is concerned;
+    // reaping happens on the I/O thread once every descendant closes the pipe.
+    return self.running && !self.terminating;
+}
+
 - (void)terminate
 {
-    if (self.running && self.pid > 0) {
-        // Negative pid: signal the whole process group created at spawn time.
-        if (kill(-self.pid, SIGTERM) != 0) {
-            kill(self.pid, SIGTERM);
-        }
+    if (!self.running || self.pid <= 0) {
+        return;
     }
+    self.terminating = YES;
+    // Negative pid: signal the whole process group created at spawn time, so
+    // helpers that fork services (launchd_sim and friends) die with it.
+    if (kill(-self.pid, SIGTERM) != 0) {
+        VLVLog(@"Process: signalling pid %d only (process group %d: errno %d).",
+               self.pid, self.pid, errno);
+        kill(self.pid, SIGTERM);
+    }
+    VLVLog(@"Process: sent SIGTERM to %@ (pid %d).", self.executable.lastPathComponent, self.pid);
 }
 
 @end
